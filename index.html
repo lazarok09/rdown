@@ -15,10 +15,10 @@
     />
     <meta property="og:image" content="./mockups/v3_swiss_precision.jpg" />
     <meta property="og:type" content="website" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0d12' stroke='%2322d3ee' stroke-width='2'/><path d='M16 6 L25 16 L16 26 L7 16 Z' fill='%2322d3ee'/></svg>"
-    />
+    <meta name="theme-color" content="#0b0d12" />
+    <link rel="icon" href="./assets/favicon.ico" sizes="any" />
+    <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -34,7 +34,10 @@
     <header class="site-nav">
       <div class="container nav-inner">
         <a href="#" class="nav-brand">
-          <span class="brand-chip"><span class="mark">◆</span><span>RDOWN</span></span>
+          <span class="brand-chip">
+            <img src="./assets/icon.svg" alt="" width="16" height="16" style="display:block;border-radius:3px" />
+            <span>RDOWN</span>
+          </span>
           <span class="nav-version">v0.1.0</span>
         </a>
 
@@ -142,121 +145,249 @@
             <span class="hero-hint-kbd"><kbd class="keycap">[</kbd> Load previous turn</span>
             <span class="hero-hint-kbd"><kbd class="keycap">p</kbd> Toggle prompts</span>
             <span class="hero-hint-kbd"><kbd class="keycap">t</kbd> Toggle TOC rail</span>
-            <span class="hero-hint-touch">Tap-friendly mobile sandbox · Split-screen on desktop</span>
+            <span class="hero-hint-touch">Interactive spotlight below · Split-screen sandbox on desktop</span>
             <span>Zero GTK / WebKit deps</span>
           </div>
         </div>
       </section>
 
-      <!-- INTERACTIVE LIVE DEMO (Portable on Mobile / Split-Screen on Desktop) -->
+      <!-- INTERACTIVE SHOWCASE: Mobile Feature Spotlight (< 960px) + Desktop Split-Screen Sandbox (>= 960px) -->
       <section id="interactive-demo" class="demo-section">
         <div class="container">
-          <div class="demo-callout-bar">
-            <span>
-              <strong>INTERACTIVE UI SANDBOX</strong> — Try
-              <code>↑ Load previous</code>, toggle <code>PROMPTS</code>, jump via
-              <code>TOC</code>, or tap <code>✦ Refine</code> to stream an in-place rewrite.
-            </span>
-            <div class="demo-callout-actions">
-              <button type="button" class="rdown-pill" id="demo-reset-btn">↺ Reset Demo</button>
+          <!-- ==================== MOBILE FEATURE SPOTLIGHT (< 960px) ==================== -->
+          <div class="mobile-spotlight" id="mobile-spotlight">
+            <div class="ms-header">
+              <span class="ms-kicker"><span class="live-dot" aria-hidden="true"></span>HOW RDOWN FEELS</span>
+              <span class="ms-sub">Tap through the 3 core interactions</span>
+            </div>
+
+            <div class="ms-tabs" role="tablist" aria-label="Feature spotlight">
+              <button
+                type="button"
+                role="tab"
+                class="ms-tab is-active"
+                aria-selected="true"
+                data-ms-tab="compare"
+              >
+                Before / After
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="ms-tab"
+                aria-selected="false"
+                data-ms-tab="refine"
+              >
+                ✦ Refine
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="ms-tab"
+                aria-selected="false"
+                data-ms-tab="turns"
+              >
+                +1 Turns
+              </button>
+            </div>
+
+            <!-- Panel 1: Before / After (Raw Terminal vs Living Doc) -->
+            <div class="ms-panel is-active" data-ms-panel="compare">
+              <div class="ms-control-row">
+                <div class="ms-seg" role="group" aria-label="Compare raw terminal vs rdown">
+                  <button type="button" class="ms-seg-btn" data-ms-compare="terminal">Raw Terminal</button>
+                  <button type="button" class="ms-seg-btn is-active" data-ms-compare="rdown">◆ rdown Doc</button>
+                </div>
+                <button type="button" class="ms-mini-toggle" id="ms-prompts-toggle" aria-pressed="false">
+                  Prompts: <strong id="ms-prompts-state">OFF</strong>
+                </button>
+              </div>
+
+              <!-- Terminal "Before" card -->
+              <div class="ms-card ms-term-card" id="ms-compare-terminal" hidden>
+                <div class="ms-card-label">RAW TERMINAL SCROLLBACK · HARD TO SCAN</div>
+                <pre class="ms-raw-term"><span class="term-dim">&lt;USER_REQUEST&gt;explain the incremental tailer and ipc&lt;/USER_REQUEST&gt;</span>
+<span class="term-dim">&lt;ADDITIONAL_METADATA&gt;local_time: 2026-12-18...&lt;/ADDITIONAL_METADATA&gt;</span>
+<span class="term-dim">[tool] read_file crates/rdown-core/src/adapter/antigravity.rs (4.1ms)</span>
+<span class="term-dim">[tool] read_file crates/rdown-core/src/server.rs (2.8ms)</span>
+The incremental byte-offset tailer watches transcript_full.jsonl using notify with an 80ms debounce window and tracks (inode, byte_offset) so rapid appends never re-parse earlier turns. If a writer flushes half a JSON line it holds byte_offset at the last newline until complete, then broadcasts toc_updated + interaction_updated over /ws...</pre>
+              </div>
+
+              <!-- rdown "After" card -->
+              <div class="ms-card ms-doc-card" id="ms-compare-rdown">
+                <div class="ms-card-label is-cyan">RDOWN LIVING DOC · PROMPT-FREE BY DEFAULT</div>
+                <div class="ms-prompt-box" id="ms-prompt-box" hidden>
+                  <span class="ms-prompt-kicker">USER PROMPT (HIDDEN BY DEFAULT)</span>
+                  <div>Explain the incremental tailer and WebSocket broadcast hub.</div>
+                </div>
+                <details class="demo-progress ms-progress">
+                  <summary>▸ 3 intermediate progress updates</summary>
+                  <div class="demo-progress-body">
+                    <div>✓ read_file adapter/antigravity.rs</div>
+                    <div>✓ read_file server.rs</div>
+                    <div>✓ 11/11 tests passing</div>
+                  </div>
+                </details>
+                <div class="demo-prose ms-prose">
+                  <h3>Live Transcript Tailer &amp; IPC</h3>
+                  <blockquote>
+                    <strong>Zero-reparse streaming:</strong> Tracks <code>(inode, byte_offset)</code> and holds partial JSON lines until <code>\n</code>.
+                  </blockquote>
+                  <pre><code>pub struct AntigravityTailer {
+    path: PathBuf,
+    byte_offset: u64,
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: 1-Tap In-Place Refine -->
+            <div class="ms-panel" data-ms-panel="refine" hidden>
+              <div class="ms-card ms-doc-card" id="ms-refine-card">
+                <div class="ms-refine-head">
+                  <div class="ms-seg" id="ms-refine-seg" hidden>
+                    <button type="button" class="ms-seg-btn" data-ms-refine-view="original">Original</button>
+                    <button type="button" class="ms-seg-btn is-active is-amber" data-ms-refine-view="refined">Refined</button>
+                  </div>
+                  <span class="ms-refine-tag" id="ms-refine-badge">SKILL: rdown-readability</span>
+                  <button type="button" class="demo-refine-trigger" id="ms-refine-run">✦ Refine</button>
+                </div>
+                <div class="demo-prose ms-prose" id="ms-refine-body">
+                  <h3>Live Transcript Tailer &amp; IPC</h3>
+                  <p>
+                    The incremental byte-offset tailer watches <code>transcript_full.jsonl</code> using
+                    <code>notify</code> with an 80ms debounce window and tracks <code>(inode, byte_offset)</code>
+                    so rapid agent appends never re-parse earlier turns. If a writer flushes half of a JSON line,
+                    the reader holds its offset at the last newline until complete, then broadcasts typed events over
+                    <code>/ws</code>.
+                  </p>
+                </div>
+              </div>
+              <p class="ms-caption">
+                Runs <code>agy -p</code> in the background with your linked <code>SKILL.md</code> — never clutters your live terminal session.
+              </p>
+            </div>
+
+            <!-- Panel 3: Latest-First +1 Upward Turns -->
+            <div class="ms-panel" data-ms-panel="turns" hidden>
+              <div class="ms-turn-pills" id="ms-turn-pills" aria-label="Session turns">
+                <button type="button" class="ms-turn-pill is-unloaded" data-ms-turn="0">03 · Hybrid Refine</button>
+                <button type="button" class="ms-turn-pill is-unloaded" data-ms-turn="1">04 · Plugin &amp; MCP</button>
+                <button type="button" class="ms-turn-pill is-active" data-ms-turn="2">05 · Live Tailer</button>
+              </div>
+              <button type="button" class="demo-load-prev" id="ms-load-prev-btn">
+                <span><strong style="color:var(--accent-primary)">↑</strong> Load previous turn (2 earlier)</span>
+                <span class="mono" style="font-size:10.5px;color:var(--text-dim)">+1</span>
+              </button>
+              <div class="ms-turns-stack" id="ms-turns-stack"></div>
+            </div>
+
+            <div class="ms-desktop-note">
+              <span>Viewing mobile spotlight · Open on desktop for the live split-screen sandbox.</span>
+              <a href="#showcase" class="ms-desktop-link">See full screenshots ↓</a>
             </div>
           </div>
 
-          <!-- Mobile Portable Pane Switcher (hidden at >= 960px where split-screen appears) -->
-          <div class="demo-pane-switcher" role="tablist" aria-label="Sandbox view switcher">
-            <button
-              type="button"
-              role="tab"
-              id="tab-reader"
-              class="demo-pane-tab is-active"
-              aria-selected="true"
-              aria-controls="pane-reader"
-              data-pane-target="reader"
-            >
-              <span class="tab-accent">◆</span>
-              <span>rdown Reader</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-terminal"
-              class="demo-pane-tab"
-              aria-selected="false"
-              aria-controls="pane-terminal"
-              data-pane-target="terminal"
-            >
-              <span>&gt;_ Terminal</span>
-              <span class="tab-live-badge" id="tab-term-badge" hidden>
-                <span class="live-dot" aria-hidden="true"></span>sync
-              </span>
-            </button>
-          </div>
-
-          <div class="demo-frame" id="demo-frame" data-mobile-pane="reader">
-            <!-- Left (or Terminal Tab on Mobile): Simulated WSL2 Antigravity Terminal -->
-            <div class="term-pane" id="pane-terminal" role="tabpanel" aria-labelledby="tab-terminal">
-              <div class="win-titlebar">
-                <span class="win-titlebar-label">Ubuntu (WSL2) — agy</span>
-                <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <!-- ==================== DESKTOP SPLIT-SCREEN SANDBOX (>= 960px) ==================== -->
+          <div class="desktop-sandbox-shell">
+            <div class="demo-callout-bar">
+              <div class="demo-callout-copy">
+                <span class="demo-callout-kicker"><span class="live-dot" aria-hidden="true"></span>INTERACTIVE SANDBOX</span>
+                <span class="demo-callout-hint">
+                  Try <code>↑ Load previous</code>, toggle <code>Prompts</code>, jump via <code>TOC</code>, or click <code>✦ Refine</code>.
+                </span>
               </div>
-              <div class="term-body" id="demo-terminal-log">
-                <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> rdown open</div>
-                <div class="term-green">rdown opened desktop window on session `5bd3bde6` (127.0.0.1:47890)</div>
-                <br />
-                <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> agy</div>
-                <div class="term-dim">[hook] rdown-live-sync → SessionStart (2ms)</div>
-                <div class="term-green">✓ read_file crates/rdown-core/src/adapter/antigravity.rs</div>
-                <div class="term-green">✓ read_file crates/rdown-core/src/server.rs</div>
-                <div class="term-green">✓ read_file crates/rdown-core/src/refine.rs</div>
-                <br />
-                <div class="term-amber">[tailer] inotify event on transcript_full.jsonl</div>
-                <div class="term-dim">  offset: 48,210 → 51,904 bytes (0 duplicate turns)</div>
-                <div class="term-dim">  ws push: toc_updated + interaction_updated</div>
-                <div class="term-green">✓ Streaming Turn 05 to rdown window...</div>
-              </div>
-              <div class="term-input-bar">
-                <span class="term-cyan">&gt;</span>
-                <span>explain the incremental tailer and hybrid refine loop</span>
-                <span class="term-cursor" aria-hidden="true"></span>
-              </div>
+              <button type="button" class="demo-reset-btn" id="demo-reset-btn" aria-label="Reset interactive demo">
+                ↺ Reset
+              </button>
             </div>
 
-            <!-- Right (or Reader Tab on Mobile): Live Interactive rdown Reader -->
-            <div class="rdown-pane" id="pane-reader" role="tabpanel" aria-labelledby="tab-reader">
-              <div class="win-titlebar">
-                <span class="win-titlebar-label">rdown — Living Markdown Companion (127.0.0.1:47890)</span>
-                <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-              </div>
-
-              <div class="rdown-topbar">
-                <div class="rdown-tb-group">
-                  <span class="rdown-badge">◆ RDOWN</span>
-                  <span class="rdown-pill is-live"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
-                  <span class="rdown-pill rdown-session-pill" style="cursor: default">rdown-architecture (5t)</span>
+            <div class="demo-frame" id="demo-frame" data-mobile-pane="reader">
+              <!-- Left: Simulated WSL2 Antigravity Terminal -->
+              <div class="term-pane" id="pane-terminal">
+                <div class="win-titlebar">
+                  <span class="win-titlebar-label">Ubuntu (WSL2) — agy</span>
+                  <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
                 </div>
-                <div class="rdown-tb-group">
-                  <button type="button" class="rdown-pill" id="demo-prompts-btn" aria-pressed="false">
-                    PROMPTS: <strong id="demo-prompts-label">OFF</strong>
-                  </button>
-                  <span class="rdown-pill is-amber rdown-skill-pill" style="cursor: default">
-                    SKILL: <strong>rdown-readability</strong>
-                  </span>
-                  <button
-                    type="button"
-                    class="rdown-pill"
-                    id="demo-toc-btn"
-                    aria-expanded="false"
-                    aria-controls="demo-toc"
-                  >
-                    TOC
-                  </button>
+                <div class="term-body" id="demo-terminal-log">
+                  <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> rdown open</div>
+                  <div class="term-green">rdown opened desktop window on session `5bd3bde6` (127.0.0.1:47890)</div>
+                  <br />
+                  <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> agy</div>
+                  <div class="term-dim">[hook] rdown-live-sync → SessionStart (2ms)</div>
+                  <div class="term-green">✓ read_file crates/rdown-core/src/adapter/antigravity.rs</div>
+                  <div class="term-green">✓ read_file crates/rdown-core/src/server.rs</div>
+                  <div class="term-green">✓ read_file crates/rdown-core/src/refine.rs</div>
+                  <br />
+                  <div class="term-amber">[tailer] inotify event on transcript_full.jsonl</div>
+                  <div class="term-dim">  offset: 48,210 → 51,904 bytes (0 duplicate turns)</div>
+                  <div class="term-dim">  ws push: toc_updated + interaction_updated</div>
+                  <div class="term-green">✓ Streaming Turn 05 to rdown window...</div>
+                </div>
+                <div class="term-input-bar">
+                  <span class="term-cyan">&gt;</span>
+                  <span>explain the incremental tailer and hybrid refine loop</span>
+                  <span class="term-cursor" aria-hidden="true"></span>
                 </div>
               </div>
 
-              <div class="rdown-workspace" id="demo-workspace">
-                <div class="demo-scroll" id="demo-scroll"></div>
-                <div class="demo-toc-backdrop" id="demo-toc-backdrop" aria-hidden="true"></div>
-                <aside class="demo-toc" id="demo-toc" aria-label="Session table of contents"></aside>
+              <!-- Right: Live Interactive rdown Reader -->
+              <div class="rdown-pane" id="pane-reader">
+                <div class="win-titlebar">
+                  <span class="win-titlebar-label">rdown — Living Markdown Companion (127.0.0.1:47890)</span>
+                  <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                </div>
+
+                <div class="rdown-topbar">
+                  <div class="rdown-tb-group rdown-tb-identity">
+                    <span class="rdown-badge">
+                      <img src="./assets/icon.svg" alt="" width="14" height="14" class="rdown-badge-icon" />
+                      <span>RDOWN</span>
+                    </span>
+                    <span class="rdown-pill is-live"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
+                    <span class="rdown-pill rdown-session-pill" style="cursor: default">rdown-architecture (5t)</span>
+                  </div>
+                  <div class="rdown-tb-group rdown-tb-controls">
+                    <button type="button" class="rdown-pill rdown-ctrl-btn" id="demo-prompts-btn" aria-pressed="false">
+                      PROMPTS: <strong id="demo-prompts-label">OFF</strong>
+                    </button>
+                    <button
+                      type="button"
+                      class="rdown-pill is-amber rdown-skill-pill rdown-ctrl-btn"
+                      id="demo-skill-btn"
+                      aria-expanded="false"
+                      aria-controls="demo-skill-popover"
+                    >
+                      SKILL: <strong>rdown-readability</strong>
+                    </button>
+                    <button
+                      type="button"
+                      class="rdown-pill rdown-ctrl-btn"
+                      id="demo-toc-btn"
+                      aria-expanded="true"
+                      aria-controls="demo-toc"
+                    >
+                      TOC
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Compact Inline Skill Sheet -->
+                <div class="demo-skill-sheet" id="demo-skill-popover" hidden>
+                  <div class="demo-skill-sheet-info">
+                    <span class="demo-skill-kicker">✦ LINKED REFINE SKILL</span>
+                    <code class="demo-skill-path">~/.gemini/config/plugins/rdown/skills/rdown-readability/SKILL.md</code>
+                  </div>
+                  <button type="button" class="demo-refine-trigger" id="demo-skill-refine-now">
+                    ✦ Refine Current
+                  </button>
+                </div>
+
+                <div class="rdown-workspace" id="demo-workspace">
+                  <div class="demo-scroll" id="demo-scroll"></div>
+                  <div class="demo-toc-backdrop" id="demo-toc-backdrop" aria-hidden="true"></div>
+                  <aside class="demo-toc" id="demo-toc" aria-label="Session table of contents"></aside>
+                </div>
               </div>
             </div>
           </div>
@@ -796,8 +927,18 @@ rdown stop</pre>
         const workspaceEl = document.getElementById("demo-workspace");
         const promptsBtn = document.getElementById("demo-prompts-btn");
         const promptsLabel = document.getElementById("demo-prompts-label");
+        const skillBtn = document.getElementById("demo-skill-btn");
+        const skillPopover = document.getElementById("demo-skill-popover");
+        const skillRefineNowBtn = document.getElementById("demo-skill-refine-now");
         const tocBtn = document.getElementById("demo-toc-btn");
         const resetBtn = document.getElementById("demo-reset-btn");
+
+        function setSkillSheet(open) {
+          if (!skillBtn || !skillPopover) return;
+          skillPopover.hidden = !open;
+          skillBtn.setAttribute("aria-expanded", String(open));
+          skillBtn.classList.toggle("is-open", open);
+        }
 
         function isDesktop() {
           return DESKTOP_MQ.matches;
@@ -1066,7 +1207,23 @@ rdown stop</pre>
           renderDemo();
         });
 
+        if (skillBtn && skillPopover) {
+          skillBtn.addEventListener("click", () => {
+            setSkillSheet(skillPopover.hidden);
+          });
+        }
+
+        if (skillRefineNowBtn) {
+          skillRefineNowBtn.addEventListener("click", () => {
+            setSkillSheet(false);
+            const targetIdx = Math.max(demoState.visibleStart, demoState.activeTurn);
+            demoState.refineOpenFor = targetIdx;
+            runDemoRefine(targetIdx);
+          });
+        }
+
         tocBtn.addEventListener("click", () => {
+          setSkillSheet(false);
           if (isDesktop()) {
             demoState.showTocDesktop = !demoState.showTocDesktop;
           } else {
@@ -1084,6 +1241,7 @@ rdown stop</pre>
 
         resetBtn.addEventListener("click", () => {
           stopStream();
+          setSkillSheet(false);
           demoState.visibleStart = 4;
           demoState.showPrompts = false;
           demoState.showTocDesktop = true;
@@ -1115,6 +1273,7 @@ rdown stop</pre>
           if (ev.key === "Escape") {
             closeLightbox();
             setMobileMenu(false);
+            setSkillSheet(false);
             if (!isDesktop() && demoState.showTocMobile) {
               demoState.showTocMobile = false;
               syncTocState();
@@ -1140,6 +1299,199 @@ rdown stop</pre>
         });
 
         renderDemo();
+
+        // ---- Mobile Feature Spotlight (< 960px, zero fake window / zero nested scroll) ----
+        (function initMobileSpotlight() {
+          const root = document.getElementById("mobile-spotlight");
+          if (!root) return;
+
+          // 1. Main 3-tab switcher (Before/After | ✦ Refine | +1 Turns)
+          const tabs = root.querySelectorAll("[data-ms-tab]");
+          const panels = root.querySelectorAll("[data-ms-panel]");
+          tabs.forEach((tab) => {
+            tab.addEventListener("click", () => {
+              const target = tab.getAttribute("data-ms-tab");
+              tabs.forEach((t) => {
+                const active = t === tab;
+                t.classList.toggle("is-active", active);
+                t.setAttribute("aria-selected", String(active));
+              });
+              panels.forEach((p) => {
+                const match = p.getAttribute("data-ms-panel") === target;
+                p.hidden = !match;
+                p.classList.toggle("is-active", match);
+              });
+            });
+          });
+
+          // 2. Before / After toggle + Prompts toggle
+          const compareBtns = root.querySelectorAll("[data-ms-compare]");
+          const termCard = document.getElementById("ms-compare-terminal");
+          const docCard = document.getElementById("ms-compare-rdown");
+          const msPromptsBtn = document.getElementById("ms-prompts-toggle");
+          const msPromptsState = document.getElementById("ms-prompts-state");
+          const msPromptBox = document.getElementById("ms-prompt-box");
+
+          compareBtns.forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const mode = btn.getAttribute("data-ms-compare");
+              compareBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+              const showTerm = mode === "terminal";
+              if (termCard) termCard.hidden = !showTerm;
+              if (docCard) docCard.hidden = showTerm;
+              if (msPromptsBtn) msPromptsBtn.style.visibility = showTerm ? "hidden" : "visible";
+            });
+          });
+
+          if (msPromptsBtn && msPromptBox && msPromptsState) {
+            let showPrompt = false;
+            msPromptsBtn.addEventListener("click", () => {
+              showPrompt = !showPrompt;
+              msPromptBox.hidden = !showPrompt;
+              msPromptsState.textContent = showPrompt ? "ON" : "OFF";
+              msPromptsBtn.classList.toggle("is-active", showPrompt);
+              msPromptsBtn.setAttribute("aria-pressed", String(showPrompt));
+            });
+          }
+
+          // 3. 1-Tap In-Place Refine Spotlight
+          const refineCard = document.getElementById("ms-refine-card");
+          const refineRunBtn = document.getElementById("ms-refine-run");
+          const refineBody = document.getElementById("ms-refine-body");
+          const refineSeg = document.getElementById("ms-refine-seg");
+          const refineBadge = document.getElementById("ms-refine-badge");
+          const refineViewBtns = root.querySelectorAll("[data-ms-refine-view]");
+
+          if (refineCard && refineRunBtn && refineBody && refineSeg && refineBadge) {
+            const origHtml = refineBody.innerHTML;
+            const chunks = [
+              "<h3>Live Transcript Tailer &amp; IPC — Summary</h3>",
+              "<blockquote><strong>Zero-reparse live streaming:</strong> Tracks <code>(inode, byte_offset)</code> and holds partial JSON lines until <code>\\n</code>.</blockquote>",
+              '<div class="demo-table-wrap"><table><thead><tr><th>Stage</th><th>Mechanism</th></tr></thead><tbody>',
+              "<tr><td>Watcher</td><td><code>notify</code> (80ms debounce)</td></tr>",
+              "<tr><td>Tailer</td><td>Byte-offset seek, rotation-safe</td></tr>",
+              "<tr><td>Hub</td><td>Axum <code>/ws</code> live push</td></tr>",
+              "</tbody></table></div>",
+            ];
+            const refinedHtml = chunks.join("");
+            let timer = null;
+            let hasRefined = false;
+
+            function setRefineView(mode) {
+              refineViewBtns.forEach((b) => {
+                const active = b.getAttribute("data-ms-refine-view") === mode;
+                b.classList.toggle("is-active", active);
+                if (b.getAttribute("data-ms-refine-view") === "refined") {
+                  b.classList.toggle("is-amber", active);
+                }
+              });
+              const isRef = mode === "refined";
+              refineCard.classList.toggle("is-refined", isRef);
+              refineBody.innerHTML = isRef ? refinedHtml : origHtml;
+            }
+
+            refineViewBtns.forEach((b) => {
+              b.addEventListener("click", () => {
+                if (!hasRefined) return;
+                setRefineView(b.getAttribute("data-ms-refine-view") || "refined");
+              });
+            });
+
+            refineRunBtn.addEventListener("click", () => {
+              if (timer) clearInterval(timer);
+              refineRunBtn.disabled = true;
+              refineRunBtn.textContent = "Refining…";
+              refineCard.classList.add("is-refined");
+              refineBody.innerHTML = "<em>Streaming refined Markdown…</em>";
+              let idx = 0;
+              let buf = "";
+              timer = setInterval(() => {
+                if (idx >= chunks.length) {
+                  clearInterval(timer);
+                  timer = null;
+                  hasRefined = true;
+                  refineRunBtn.disabled = false;
+                  refineRunBtn.textContent = "✦ Refine again";
+                  refineBadge.hidden = true;
+                  refineSeg.hidden = false;
+                  setRefineView("refined");
+                  return;
+                }
+                buf += chunks[idx++];
+                refineBody.innerHTML = buf;
+              }, 160);
+            });
+          }
+
+          // 4. +1 Upward Turns Spotlight
+          const msTurns = [
+            {
+              num: "03",
+              title: "Hybrid Per-Section Refine",
+              body: "1-click <strong>✦ Refine</strong> streams a background rewrite with your linked <code>SKILL.md</code>; <strong>Send to Session</strong> continues the live session via <code>agy -r</code>.",
+            },
+            {
+              num: "04",
+              title: "Antigravity Plugin & MCP",
+              body: "One symlink activates lifecycle hooks (<code>150ms</code> timeout), MCP tools (<code>rdown_open</code>, <code>rdown_publish</code>), and a starter readability skill.",
+            },
+            {
+              num: "05",
+              title: "Live Transcript Tailer & IPC",
+              body: "Watches <code>transcript_full.jsonl</code> by byte offset so rapid agent output streams smoothly over <code>127.0.0.1</code> with zero extra LLM tokens.",
+            },
+          ];
+          const stackEl = document.getElementById("ms-turns-stack");
+          const loadBtn = document.getElementById("ms-load-prev-btn");
+          const pillBtns = root.querySelectorAll("[data-ms-turn]");
+          let msStart = 2; // Start on Turn 05 only
+
+          function renderMsTurns() {
+            if (!stackEl || !loadBtn) return;
+            loadBtn.hidden = msStart <= 0;
+            if (msStart > 0) {
+              loadBtn.innerHTML = `<span><strong style="color:var(--accent-primary)">↑</strong> Load previous turn (${msStart} earlier)</span><span class="mono" style="font-size:10.5px;color:var(--text-dim)">+1</span>`;
+            }
+            pillBtns.forEach((p) => {
+              const i = Number(p.getAttribute("data-ms-turn"));
+              p.classList.toggle("is-unloaded", i < msStart);
+              p.classList.toggle("is-active", i === msStart);
+            });
+            stackEl.innerHTML = "";
+            for (let i = msStart; i < msTurns.length; i++) {
+              const t = msTurns[i];
+              const card = document.createElement("div");
+              card.className = "ms-card ms-turn-card";
+              card.innerHTML = `
+                <div class="ms-turn-card-head">
+                  <span class="ms-turn-num">TURN ${t.num}</span>
+                  <span class="ms-turn-title">${t.title}</span>
+                </div>
+                <p class="ms-turn-body">${t.body}</p>
+              `;
+              stackEl.appendChild(card);
+            }
+          }
+
+          if (loadBtn) {
+            loadBtn.addEventListener("click", () => {
+              if (msStart > 0) {
+                msStart -= 1;
+                renderMsTurns();
+              }
+            });
+          }
+
+          pillBtns.forEach((p) => {
+            p.addEventListener("click", () => {
+              const i = Number(p.getAttribute("data-ms-turn"));
+              if (i < msStart) msStart = i;
+              renderMsTurns();
+            });
+          });
+
+          renderMsTurns();
+        })();
       })();
     </script>
   </body>
