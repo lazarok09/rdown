@@ -1,0 +1,25 @@
+{
+  "rdown-live-sync": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "rdown hook-notify",
+        "timeout": 2
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "rdown hook-notify",
+        "timeout": 2
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "rdown hook-notify",
+        "timeout": 2
+      }
+    ]
+  }
+}
