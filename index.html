@@ -1,0 +1,2075 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rdown — Live Rust Markdown Companion for AI Coding Agents</title>
+    <meta
+      name="description"
+      content="A pure-Rust daemon, embedded dark-only living documentation UI, and thin native desktop window that sits side-by-side with terminal AI coding agents."
+    />
+    <meta property="og:title" content="rdown — Live Rust Markdown Companion" />
+    <meta
+      property="og:description"
+      content="Turn noisy terminal AI agent sessions into crisp, prompt-free living documentation with +1 upward loading, sticky TOC, and hybrid per-section Refine."
+    />
+    <meta property="og:image" content="./mockups/v3_swiss_precision.jpg" />
+    <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0d12' stroke='%2322d3ee' stroke-width='2'/><path d='M16 6 L25 16 L16 26 L7 16 Z' fill='%2322d3ee'/></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* =====================================================================
+         rdown Showcase — Dark-Only V1 Obsidian + V3 Swiss Precision Grid
+         ===================================================================== */
+      :root,
+      [data-theme="obsidian"] {
+        --bg-canvas: #0b0d12;
+        --bg-surface: #11141c;
+        --bg-elevated: #171b26;
+        --bg-code: #0e1118;
+        --border-subtle: #1f2433;
+        --border-strong: #2e364a;
+        --text-primary: #eceef4;
+        --text-body: #c4cad8;
+        --text-muted: #7b849b;
+        --text-dim: #50586e;
+        --accent-live: #34d399;
+        --accent-live-bg: rgba(52, 211, 153, 0.12);
+        --accent-primary: #22d3ee;
+        --accent-primary-bg: rgba(34, 211, 238, 0.12);
+        --accent-editorial: #f5b942;
+        --accent-edit-bg: rgba(245, 185, 66, 0.12);
+        --accent-error: #f87171;
+        --grid-line: rgba(31, 36, 51, 0.45);
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+      }
+
+      [data-theme="pitch"] {
+        --bg-canvas: #09090b;
+        --bg-surface: #0f0f13;
+        --bg-elevated: #16161d;
+        --bg-code: #0b0b0f;
+        --border-subtle: #222229;
+        --border-strong: #32323e;
+        --grid-line: rgba(34, 34, 41, 0.55);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background: var(--bg-canvas);
+        color: var(--text-body);
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.65;
+        background-color: var(--bg-canvas);
+        background-image:
+          radial-gradient(ellipse 70% 42% at 50% -10%, rgba(34, 211, 238, 0.1), transparent 70%),
+          linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+        background-size: 100% 100%, 64px 64px, 64px 64px;
+        background-position: top center, top center, top center;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      code,
+      .mono {
+        font-family: var(--font-mono);
+      }
+
+      .container {
+        width: 100%;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* =====================================================================
+         Top Navigation Bar
+         ===================================================================== */
+      .site-nav {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: rgba(11, 13, 18, 0.86);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      [data-theme="pitch"] .site-nav {
+        background: rgba(9, 9, 11, 0.88);
+      }
+
+      .nav-inner {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .nav-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--font-mono);
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: var(--text-primary);
+        font-size: 13px;
+      }
+
+      .brand-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        border-radius: 5px;
+      }
+
+      .brand-chip .mark {
+        color: var(--accent-primary);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-size: 13.5px;
+        color: var(--text-muted);
+      }
+
+      .nav-links a:hover {
+        color: var(--text-primary);
+      }
+
+      .nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .theme-switcher {
+        display: inline-flex;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 5px;
+        padding: 2px;
+      }
+
+      .theme-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: all 120ms ease;
+      }
+
+      .theme-btn.is-active {
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 15px;
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        cursor: pointer;
+        transition: all 140ms ease;
+      }
+
+      .btn:hover {
+        border-color: var(--text-muted);
+        background: var(--bg-elevated);
+      }
+
+      .btn-primary {
+        background: var(--accent-primary-bg);
+        color: var(--accent-primary);
+        border-color: rgba(34, 211, 238, 0.55);
+      }
+
+      .btn-primary:hover {
+        background: rgba(34, 211, 238, 0.22);
+        border-color: var(--accent-primary);
+      }
+
+      .btn-live {
+        background: var(--accent-live-bg);
+        color: var(--accent-live);
+        border-color: rgba(52, 211, 153, 0.45);
+      }
+
+      /* =====================================================================
+         Hero
+         ===================================================================== */
+      .hero {
+        padding: 64px 0 36px;
+        text-align: center;
+      }
+
+      .hero-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        letter-spacing: 0.08em;
+        color: var(--accent-live);
+        background: var(--accent-live-bg);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        padding: 4px 12px;
+        border-radius: 999px;
+        margin-bottom: 20px;
+      }
+
+      .live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        display: inline-block;
+        box-shadow: 0 0 8px currentColor;
+      }
+
+      .hero h1 {
+        margin: 0 auto 16px;
+        max-width: 18ch;
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        color: var(--text-primary);
+        font-weight: 700;
+      }
+
+      .hero h1 .accent-cyan {
+        color: var(--accent-primary);
+      }
+
+      .hero-sub {
+        margin: 0 auto 28px;
+        max-width: 62ch;
+        font-size: 16.5px;
+        color: var(--text-muted);
+      }
+
+      .hero-ctas {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+
+      .hero-hints {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--text-dim);
+      }
+
+      .keycap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-primary);
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        border-radius: 4px;
+        box-shadow: 0 1px 0 var(--border-subtle);
+      }
+
+      /* =====================================================================
+         Interactive Split-Screen UI Simulator (Centerpiece Showcase)
+         ===================================================================== */
+      .demo-section {
+        padding: 16px 0 72px;
+      }
+
+      .demo-callout-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+        padding: 10px 14px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+
+      .demo-callout-bar strong {
+        color: var(--accent-primary);
+      }
+
+      .demo-frame {
+        display: grid;
+        grid-template-columns: 36% 64%;
+        min-height: 620px;
+        border: 1px solid var(--border-strong);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--bg-canvas);
+        box-shadow:
+          0 28px 80px rgba(0, 0, 0, 0.58),
+          0 0 0 1px rgba(34, 211, 238, 0.08);
+      }
+
+      /* Left pane: WSL2 Antigravity Terminal */
+      .term-pane {
+        background: #080a0f;
+        border-right: 1px solid var(--border-strong);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      .win-titlebar {
+        height: 36px;
+        padding: 0 12px;
+        background: #0e1118;
+        border-bottom: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+        user-select: none;
+      }
+
+      .win-dots {
+        display: flex;
+        gap: 6px;
+        opacity: 0.55;
+      }
+
+      .win-dots span {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--border-strong);
+      }
+
+      .term-body {
+        flex: 1;
+        padding: 16px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.65;
+        color: #9ba5ba;
+        overflow-y: auto;
+      }
+
+      .term-cmd {
+        color: var(--text-primary);
+      }
+
+      .term-green {
+        color: var(--accent-live);
+      }
+
+      .term-cyan {
+        color: var(--accent-primary);
+      }
+
+      .term-amber {
+        color: var(--accent-editorial);
+      }
+
+      .term-dim {
+        color: var(--text-dim);
+      }
+
+      .term-input-bar {
+        padding: 10px 14px;
+        border-top: 1px solid var(--border-subtle);
+        background: #0b0d14;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .term-cursor {
+        display: inline-block;
+        width: 7px;
+        height: 14px;
+        background: var(--accent-primary);
+        animation: blink 1.1s steps(2) infinite;
+      }
+
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+      }
+
+      /* Right pane: Live Interactive rdown Companion */
+      .rdown-pane {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--bg-canvas);
+      }
+
+      .rdown-topbar {
+        height: 44px;
+        padding: 0 12px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .rdown-tb-group {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .rdown-badge {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--text-primary);
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        padding: 2px 7px;
+        border-radius: 4px;
+      }
+
+      .rdown-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 25px;
+        padding: 0 8px;
+        border-radius: 4px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-canvas);
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        cursor: pointer;
+        transition: all 120ms ease;
+      }
+
+      .rdown-pill:hover {
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+
+      .rdown-pill.is-live {
+        color: var(--accent-live);
+        background: var(--accent-live-bg);
+        border-color: rgba(52, 211, 153, 0.35);
+        cursor: default;
+      }
+
+      .rdown-pill.is-active {
+        color: var(--accent-primary);
+        background: var(--accent-primary-bg);
+        border-color: rgba(34, 211, 238, 0.45);
+      }
+
+      .rdown-pill.is-amber {
+        color: var(--accent-editorial);
+        background: var(--accent-edit-bg);
+        border-color: rgba(245, 185, 66, 0.35);
+      }
+
+      .rdown-workspace {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 196px;
+        max-height: 540px;
+      }
+
+      .rdown-workspace.toc-hidden {
+        grid-template-columns: minmax(0, 1fr) 0px;
+      }
+
+      .rdown-workspace.toc-hidden .demo-toc {
+        display: none;
+      }
+
+      .demo-scroll {
+        overflow-y: auto;
+        padding: 18px 20px 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .demo-load-prev {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        background: var(--bg-surface);
+        color: var(--text-muted);
+        border: 1px dashed var(--border-strong);
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        cursor: pointer;
+        transition: all 130ms ease;
+      }
+
+      .demo-load-prev:hover {
+        border-color: var(--accent-primary);
+        color: var(--text-primary);
+        background: var(--bg-elevated);
+      }
+
+      .demo-turn {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        animation: fadeIn 180ms ease;
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .turn-divider {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        letter-spacing: 0.08em;
+        color: var(--text-dim);
+      }
+
+      .turn-rule {
+        flex: 1;
+        height: 1px;
+        background: var(--border-subtle);
+      }
+
+      .demo-prompt {
+        padding: 9px 12px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-left: 3px solid var(--accent-primary);
+        border-radius: 4px;
+        font-size: 12.5px;
+        color: var(--text-primary);
+      }
+
+      .demo-prompt-kicker {
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        color: var(--accent-primary);
+        margin-bottom: 2px;
+      }
+
+      .demo-card {
+        border: 1px solid var(--border-subtle);
+        border-radius: 6px;
+        background: var(--bg-canvas);
+        overflow: hidden;
+      }
+
+      .demo-card.is-refined {
+        border-color: rgba(245, 185, 66, 0.42);
+      }
+
+      .demo-card-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 12px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .demo-card-bar-left,
+      .demo-card-bar-right {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .seg-toggle {
+        display: inline-flex;
+        padding: 2px;
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 4px;
+      }
+
+      .seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        padding: 2px 7px;
+        border-radius: 3px;
+        cursor: pointer;
+      }
+
+      .seg-btn.is-active {
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+      }
+
+      .seg-btn.is-active.is-amber {
+        background: var(--accent-edit-bg);
+        color: var(--accent-editorial);
+      }
+
+      .demo-refine-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid rgba(34, 211, 238, 0.4);
+        background: var(--accent-primary-bg);
+        color: var(--accent-primary);
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        cursor: pointer;
+      }
+
+      .demo-refine-drawer {
+        padding: 10px 12px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-strong);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .demo-refine-drawer textarea {
+        width: 100%;
+        min-height: 44px;
+        resize: none;
+        padding: 7px 9px;
+        border-radius: 4px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        outline: none;
+      }
+
+      .demo-refine-drawer textarea:focus {
+        border-color: var(--accent-primary);
+      }
+
+      .demo-refine-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .demo-prose {
+        padding: 14px 16px;
+        font-size: 13.5px;
+        line-height: 1.65;
+        color: var(--text-body);
+      }
+
+      .demo-prose h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        color: var(--text-primary);
+      }
+
+      .demo-prose p {
+        margin: 0 0 10px;
+      }
+
+      .demo-prose blockquote {
+        margin: 10px 0;
+        padding: 8px 12px;
+        background: var(--bg-surface);
+        border-left: 3px solid var(--accent-editorial);
+        border-radius: 0 4px 4px 0;
+        color: var(--text-primary);
+        font-size: 12.5px;
+      }
+
+      .demo-prose table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0;
+        font-size: 12px;
+      }
+
+      .demo-prose th,
+      .demo-prose td {
+        padding: 6px 9px;
+        border: 1px solid var(--border-subtle);
+        text-align: left;
+      }
+
+      .demo-prose th {
+        background: var(--bg-surface);
+        color: var(--text-primary);
+      }
+
+      .demo-prose pre {
+        margin: 10px 0 0;
+        padding: 10px 12px;
+        background: var(--bg-code);
+        border: 1px solid var(--border-subtle);
+        border-radius: 5px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        overflow-x: auto;
+        color: #d5dce8;
+      }
+
+      .demo-progress {
+        border: 1px solid var(--border-subtle);
+        border-radius: 5px;
+        background: var(--bg-surface);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .demo-progress summary {
+        padding: 7px 10px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .demo-progress-body {
+        border-top: 1px solid var(--border-subtle);
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 11px;
+      }
+
+      /* Right TOC Rail inside demo */
+      .demo-toc {
+        border-left: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        padding: 10px 8px;
+        overflow-y: auto;
+      }
+
+      .demo-toc-head {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        color: var(--text-dim);
+        padding: 0 6px 8px;
+        border-bottom: 1px solid var(--border-subtle);
+        margin-bottom: 8px;
+      }
+
+      .demo-toc-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 7px;
+        background: transparent;
+        border: none;
+        border-left: 2px solid transparent;
+        border-radius: 3px;
+        text-align: left;
+        font-size: 11.5px;
+        color: var(--text-body);
+        cursor: pointer;
+      }
+
+      .demo-toc-item.is-unloaded {
+        color: var(--text-dim);
+      }
+
+      .demo-toc-item.is-active {
+        border-left-color: var(--accent-primary);
+        color: var(--text-primary);
+        background: var(--bg-elevated);
+        font-weight: 600;
+      }
+
+      .demo-toc-item:hover {
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+      }
+
+      .demo-toc-num {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-dim);
+      }
+
+      .demo-toc-item.is-active .demo-toc-num {
+        color: var(--accent-primary);
+      }
+
+      /* =====================================================================
+         Sections: Gallery, Pillars, Architecture, Install
+         ===================================================================== */
+      section.band {
+        padding: 68px 0;
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .section-kicker {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--accent-primary);
+        margin-bottom: 8px;
+      }
+
+      .section-title {
+        margin: 0 0 10px;
+        font-size: clamp(1.5rem, 3vw, 2.15rem);
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+
+      .section-lead {
+        margin: 0 0 32px;
+        max-width: 64ch;
+        color: var(--text-muted);
+      }
+
+      /* Visual Showcase Gallery */
+      .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .mockup-card {
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        background: var(--bg-surface);
+        overflow: hidden;
+        transition: border-color 150ms ease, transform 150ms ease;
+        cursor: zoom-in;
+      }
+
+      .mockup-card:hover {
+        border-color: var(--accent-primary);
+        transform: translateY(-2px);
+      }
+
+      .mockup-card img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .mockup-meta {
+        padding: 16px 18px;
+      }
+
+      .mockup-tag {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        padding: 2px 7px;
+        border-radius: 3px;
+        margin-bottom: 8px;
+      }
+
+      .mockup-tag.cyan {
+        color: var(--accent-primary);
+        background: var(--accent-primary-bg);
+      }
+
+      .mockup-tag.amber {
+        color: var(--accent-editorial);
+        background: var(--accent-edit-bg);
+      }
+
+      .mockup-meta h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+        color: var(--text-primary);
+      }
+
+      .mockup-meta p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--text-muted);
+      }
+
+      /* Feature Bento Grid */
+      .bento-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .bento-card {
+        padding: 22px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .bento-card:hover {
+        border-color: var(--border-strong);
+      }
+
+      .bento-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        color: var(--accent-primary);
+      }
+
+      .bento-icon.amber { color: var(--accent-editorial); }
+      .bento-icon.live { color: var(--accent-live); }
+
+      .bento-card h3 {
+        margin: 0;
+        font-size: 15.5px;
+        color: var(--text-primary);
+      }
+
+      .bento-card p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--text-muted);
+      }
+
+      /* Architecture Flow Strip */
+      .arch-flow {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 24px;
+      }
+
+      .arch-node {
+        padding: 18px;
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        background: var(--bg-surface);
+      }
+
+      .arch-step {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--accent-primary);
+        letter-spacing: 0.1em;
+        margin-bottom: 6px;
+      }
+
+      .arch-node h4 {
+        margin: 0 0 6px;
+        font-size: 14.5px;
+        color: var(--text-primary);
+      }
+
+      .arch-node p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .security-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .sec-pill {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        padding: 6px 11px;
+        border-radius: 5px;
+        background: var(--bg-code);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-body);
+      }
+
+      .sec-pill strong {
+        color: var(--accent-live);
+      }
+
+      /* Install Terminal Block */
+      .install-grid {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+
+      .code-card {
+        background: var(--bg-code);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .code-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 14px;
+        background: var(--bg-elevated);
+        border-bottom: 1px solid var(--border-subtle);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .copy-btn {
+        background: transparent;
+        border: 1px solid var(--border-strong);
+        color: var(--text-muted);
+        border-radius: 4px;
+        padding: 3px 9px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        color: var(--text-primary);
+        border-color: var(--accent-primary);
+      }
+
+      .code-card pre {
+        margin: 0;
+        padding: 16px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+        overflow-x: auto;
+        color: #d5dce8;
+      }
+
+      /* Lightbox Modal */
+      .lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: rgba(5, 7, 10, 0.88);
+        backdrop-filter: blur(8px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        cursor: zoom-out;
+      }
+
+      .lightbox.is-open {
+        display: flex;
+      }
+
+      .lightbox img {
+        max-width: min(1240px, 95vw);
+        max-height: 90vh;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
+      }
+
+      /* Footer */
+      footer {
+        padding: 36px 0 48px;
+        border-top: 1px solid var(--border-subtle);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+
+      .footer-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      footer a:hover {
+        color: var(--accent-primary);
+      }
+
+      /* Responsive */
+      @media (max-width: 960px) {
+        .demo-frame {
+          grid-template-columns: 1fr;
+        }
+        .term-pane {
+          border-right: none;
+          border-bottom: 1px solid var(--border-strong);
+          max-height: 220px;
+        }
+        .gallery-grid,
+        .install-grid {
+          grid-template-columns: 1fr;
+        }
+        .bento-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .arch-flow {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 640px) {
+        .nav-links {
+          display: none;
+        }
+        .rdown-workspace {
+          grid-template-columns: 1fr;
+        }
+        .demo-toc {
+          display: none;
+        }
+        .bento-grid,
+        .arch-flow {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-nav">
+      <div class="container nav-inner">
+        <a href="#" class="nav-brand">
+          <span class="brand-chip"><span class="mark">◆</span><span>RDOWN</span></span>
+          <span style="color: var(--text-dim); font-weight: 500">v0.1.0</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#interactive-demo">Interactive UI</a>
+          <a href="#showcase">Mockups</a>
+          <a href="#features">Features</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#quickstart">Quickstart</a>
+        </nav>
+        <div class="nav-actions">
+          <div class="theme-switcher" role="group" aria-label="Dark theme preset">
+            <button type="button" class="theme-btn is-active" data-set-theme="obsidian">
+              Obsidian
+            </button>
+            <button type="button" class="theme-btn" data-set-theme="pitch">
+              Pitch
+            </button>
+          </div>
+          <a
+            href="https://github.com/lazarok09/rdown"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-primary"
+          >
+            GitHub ↗
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="container">
+          <div class="hero-kicker">
+            <span class="live-dot"></span>
+            <span>PURE-RUST DAEMON · DARK-ONLY LIVING DOCS · ANTIGRAVITY V1</span>
+          </div>
+          <h1>
+            Read your terminal agent as
+            <span class="accent-cyan">living documentation</span>.
+          </h1>
+          <p class="hero-sub">
+            <strong>rdown</strong> sits side-by-side with your WSL2 or Linux terminal coding agent —
+            hiding chat prompts by default, opening on the latest turn with <code>+1</code> upward loading,
+            indexing every topic in a sticky top-right TOC, and letting you <strong>✦ Refine</strong> any
+            section in place.
+          </p>
+          <div class="hero-ctas">
+            <a href="#interactive-demo" class="btn btn-primary">Try Interactive UI ↓</a>
+            <a href="#quickstart" class="btn">Install in 30s</a>
+            <a
+              href="https://github.com/lazarok09/rdown"
+              target="_blank"
+              rel="noopener"
+              class="btn"
+            >
+              View Source
+            </a>
+          </div>
+          <div class="hero-hints">
+            <span><kbd class="keycap">[</kbd> Load previous turn</span>
+            <span><kbd class="keycap">p</kbd> Toggle prompts</span>
+            <span><kbd class="keycap">t</kbd> Toggle TOC rail</span>
+            <span>Zero GTK / WebKit deps</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE LIVE SPLIT-SCREEN DEMO -->
+      <section id="interactive-demo" class="demo-section">
+        <div class="container">
+          <div class="demo-callout-bar">
+            <span>
+              <strong>INTERACTIVE UI SANDBOX</strong> — Click
+              <code>↑ Load previous interaction</code>, toggle <code>PROMPTS: OFF</code>, jump via
+              the right TOC, or click <code>✦ Refine</code> to stream an in-place rewrite.
+            </span>
+            <button type="button" class="rdown-pill" id="demo-reset-btn">↺ Reset Demo</button>
+          </div>
+
+          <div class="demo-frame">
+            <!-- Left: Simulated WSL2 Antigravity Terminal -->
+            <div class="term-pane">
+              <div class="win-titlebar">
+                <span>Ubuntu (WSL2) — agy</span>
+                <div class="win-dots"><span></span><span></span><span></span></div>
+              </div>
+              <div class="term-body" id="demo-terminal-log">
+                <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> rdown open</div>
+                <div class="term-green">rdown opened desktop window on session `5bd3bde6` (127.0.0.1:47890)</div>
+                <br />
+                <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> agy</div>
+                <div class="term-dim">[hook] rdown-live-sync → SessionStart (2ms)</div>
+                <div class="term-green">✓ read_file crates/rdown-core/src/adapter/antigravity.rs</div>
+                <div class="term-green">✓ read_file crates/rdown-core/src/server.rs</div>
+                <div class="term-green">✓ read_file crates/rdown-core/src/refine.rs</div>
+                <br />
+                <div class="term-amber">[tailer] inotify event on transcript_full.jsonl</div>
+                <div class="term-dim">  offset: 48,210 → 51,904 bytes (0 duplicate turns)</div>
+                <div class="term-dim">  ws push: toc_updated + interaction_updated</div>
+                <div class="term-green">✓ Streaming Turn 05 to rdown window...</div>
+              </div>
+              <div class="term-input-bar">
+                <span class="term-cyan">&gt;</span>
+                <span>explain the incremental tailer and hybrid refine loop</span>
+                <span class="term-cursor"></span>
+              </div>
+            </div>
+
+            <!-- Right: Live Interactive rdown Reader -->
+            <div class="rdown-pane">
+              <div class="win-titlebar">
+                <span>rdown — Living Markdown Companion (127.0.0.1:47890)</span>
+                <div class="win-dots"><span></span><span></span><span></span></div>
+              </div>
+
+              <div class="rdown-topbar">
+                <div class="rdown-tb-group">
+                  <span class="rdown-badge">◆ RDOWN</span>
+                  <span class="rdown-pill is-live"><span class="live-dot"></span>LIVE</span>
+                  <span class="rdown-pill" style="cursor: default">rdown-architecture (5t)</span>
+                </div>
+                <div class="rdown-tb-group">
+                  <button type="button" class="rdown-pill" id="demo-prompts-btn">
+                    PROMPTS: <strong id="demo-prompts-label">OFF</strong>
+                  </button>
+                  <span class="rdown-pill is-amber" style="cursor: default">
+                    SKILL: <strong>rdown-readability</strong>
+                  </span>
+                  <button type="button" class="rdown-pill is-active" id="demo-toc-btn">
+                    TOC
+                  </button>
+                </div>
+              </div>
+
+              <div class="rdown-workspace" id="demo-workspace">
+                <div class="demo-scroll" id="demo-scroll"></div>
+                <aside class="demo-toc" id="demo-toc"></aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISUAL MOCKUPS GALLERY -->
+      <section id="showcase" class="band">
+        <div class="container">
+          <div class="section-kicker">UI SHOWCASE</div>
+          <h2 class="section-title">Obsidian Editorial warmth meets Swiss Precision Grid.</h2>
+          <p class="section-lead">
+            Designed dark-only from day one for zero eye strain beside a terminal. Click either
+            split-screen showcase to inspect in full resolution.
+          </p>
+
+          <div class="gallery-grid">
+            <figure
+              class="mockup-card"
+              data-lightbox="./mockups/v3_swiss_precision.jpg"
+              tabindex="0"
+              role="button"
+              aria-label="Zoom Swiss Precision Grid showcase"
+            >
+              <img
+                src="./mockups/v3_swiss_precision.jpg"
+                alt="rdown Swiss Precision Grid split-screen mockup"
+                loading="lazy"
+              />
+              <figcaption class="mockup-meta">
+                <span class="mockup-tag cyan">SWISS PRECISION CHROME</span>
+                <h3>Instrument Topbar &amp; Inline Non-Overlapping Refine</h3>
+                <p>
+                  <code>1px</code> architectural dividers, monospace keycap hints (<code>[</code>,
+                  <code>p</code>, <code>t</code>), and an inline Refine drawer that pushes prose down
+                  smoothly instead of covering what you are reading.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure
+              class="mockup-card"
+              data-lightbox="./mockups/v1_obsidian_editorial.jpg"
+              tabindex="0"
+              role="button"
+              aria-label="Zoom Obsidian Editorial showcase"
+            >
+              <img
+                src="./mockups/v1_obsidian_editorial.jpg"
+                alt="rdown Obsidian Editorial split-screen mockup"
+                loading="lazy"
+              />
+              <figcaption class="mockup-meta">
+                <span class="mockup-tag amber">OBSIDIAN EDITORIAL CANVAS</span>
+                <h3>Long-Form Readability Without Chat Clutter</h3>
+                <p>
+                  Deep <code>#0b0d12</code> canvas, <code>72ch</code> reading measure, warm amber
+                  editorial callouts, syntax-highlighted code with Copy buttons, Mermaid diagrams, and
+                  collapsible tool progress notes.
+                </p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- CORE FEATURES -->
+      <section id="features" class="band">
+        <div class="container">
+          <div class="section-kicker">WHY IT FEELS DIFFERENT</div>
+          <h2 class="section-title">Six opinionated UI decisions built for terminal-first engineers.</h2>
+          <p class="section-lead">
+            Every interaction in <code>rdown</code> eliminates scrollback fatigue while keeping your
+            terminal CLI as the primary cockpit.
+          </p>
+
+          <div class="bento-grid">
+            <div class="bento-card">
+              <div class="bento-icon">¶</div>
+              <h3>Prompts Hidden by Default</h3>
+              <p>
+                Strips <code>&lt;ADDITIONAL_METADATA&gt;</code> and hides your raw prompts under
+                <code>[PROMPTS: OFF]</code> so every session reads like curated technical notes. Press
+                <code>p</code> whenever you want prompt context back.
+              </p>
+            </div>
+
+            <div class="bento-card">
+              <div class="bento-icon">↑</div>
+              <h3>Latest-First + <code>+1</code> Chunk Loading</h3>
+              <p>
+                Never dumps a 40-turn transcript in your face. Opens directly on the latest response
+                and prepends strictly one prior turn per click (or <code>[</code> key) with exact
+                <code>scrollTop</code> anchoring.
+              </p>
+            </div>
+
+            <div class="bento-card">
+              <div class="bento-icon live">≡</div>
+              <h3>Sticky Top-Right TOC Rail</h3>
+              <p>
+                Every turn and <code>##</code>/<code>###</code> heading stays indexed in the top-right
+                rail with cyan scroll-spy. Clicking a dimmed earlier turn automatically expands up to
+                that turn and scrolls smoothly.
+              </p>
+            </div>
+
+            <div class="bento-card">
+              <div class="bento-icon amber">✦</div>
+              <h3>Hybrid Per-Section Refine</h3>
+              <p>
+                <strong>1-click Refine</strong> streams a background <code>agy -p</code> rewrite using
+                your linked <code>SKILL.md</code> with a persistent <strong>Original | Refined</strong>
+                toggle — or click <strong>Send to Session</strong> to continue the real session.
+              </p>
+            </div>
+
+            <div class="bento-card">
+              <div class="bento-icon">⚡</div>
+              <h3>Native WSL2 Split-Screen</h3>
+              <p>
+                Zero <code>sudo apt install</code> GTK/WebKit deps. Launches a dedicated chromeless
+                Windows 11 window (<code>msedge.exe --app</code> / <code>chrome.exe --app</code>) with
+                ClearType HiDPI fonts and instant <code>Win + →</code> snapping.
+              </p>
+            </div>
+
+            <div class="bento-card">
+              <div class="bento-icon live">⇄</div>
+              <h3>Agent-Controlled via MCP &amp; Hooks</h3>
+              <p>
+                Includes a ready-to-link Antigravity plugin with non-blocking lifecycle hooks
+                (<code>150ms</code> timeout) and MCP tools (<code>rdown_open</code>,
+                <code>rdown_publish</code>, <code>rdown_status</code>).
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE -->
+      <section id="architecture" class="band">
+        <div class="container">
+          <div class="section-kicker">UNDER THE HOOD</div>
+          <h2 class="section-title">Single pure-Rust binary. Localhost-only security.</h2>
+          <p class="section-lead">
+            <code>rdown-core</code> powers an embedded Axum HTTP/WebSocket daemon, an incremental
+            <code>(inode, byte_offset)</code> JSONL tailer, and an agent-agnostic
+            <code>TranscriptAdapter</code> trait ready for Claude Code, Codex, and OpenCode.
+          </p>
+
+          <div class="arch-flow">
+            <div class="arch-node">
+              <div class="arch-step">01 // INGEST</div>
+              <h4>Byte-Offset Tailer</h4>
+              <p>
+                Watches <code>transcript_full.jsonl</code> via <code>notify</code> (80ms debounce),
+                ignoring partial mid-write lines until newline flush.
+              </p>
+            </div>
+            <div class="arch-node">
+              <div class="arch-step">02 // SERVE</div>
+              <h4>Axum + <code>rust-embed</code></h4>
+              <p>
+                Serves the bundled TypeScript UI, REST pagination, and live <code>/ws</code> events
+                from one 15 MB binary on <code>127.0.0.1</code>.
+              </p>
+            </div>
+            <div class="arch-node">
+              <div class="arch-step">03 // REFINE</div>
+              <h4>Streaming Rewrite Engine</h4>
+              <p>
+                Spawns cancellable <code>agy -p --output-format stream-json</code> jobs with your
+                configured <code>SKILL.md</code> and saves sidecar Markdown.
+              </p>
+            </div>
+            <div class="arch-node">
+              <div class="arch-step">04 // INTEGRATE</div>
+              <h4>CLI, Hooks &amp; MCP</h4>
+              <p>
+                Ships <code>rdown open</code>, <code>rdown push</code>, <code>rdown hook-notify</code>,
+                and stdio JSON-RPC 2.0 <code>rdown mcp</code>.
+              </p>
+            </div>
+          </div>
+
+          <div class="security-pills">
+            <span class="sec-pill"><strong>127.0.0.1</strong> loopback bind only</span>
+            <span class="sec-pill"><strong>256-bit</strong> random bearer token per startup</span>
+            <span class="sec-pill"><strong>0600</strong> runtime daemon.json</span>
+            <span class="sec-pill"><strong>Origin-checked</strong> WebSocket upgrades</span>
+            <span class="sec-pill"><strong>DOMPurify</strong> sanitized Markdown output</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUICKSTART -->
+      <section id="quickstart" class="band">
+        <div class="container">
+          <div class="section-kicker">GET STARTED</div>
+          <h2 class="section-title">Build, install, and snap beside your terminal.</h2>
+          <p class="section-lead">
+            Requires only Cargo and Bun. No system GUI libraries needed.
+          </p>
+
+          <div class="install-grid">
+            <div class="code-card">
+              <div class="code-card-head">
+                <span>BUILD &amp; INSTALL (LINUX / WSL2 / MACOS)</span>
+                <button type="button" class="copy-btn" data-copy-target="install-cmd">Copy</button>
+              </div>
+              <pre id="install-cmd">git clone https://github.com/lazarok09/rdown.git
+cd rdown
+
+make build     # builds ui/dist + pure-Rust release binary
+make test      # runs all unit &amp; integration tests
+make install   # installs ~/.local/bin/rdown
+make plugin    # links ~/.gemini/config/plugins/rdown
+
+rdown open     # pops open the chromeless split-screen window</pre>
+            </div>
+
+            <div class="code-card">
+              <div class="code-card-head">
+                <span>EVERYDAY CLI COMMANDS</span>
+                <button type="button" class="copy-btn" data-copy-target="cli-cmd">Copy</button>
+              </div>
+              <pre id="cli-cmd"># Open or focus the live reader
+rdown open
+
+# Push any Markdown note or piped output directly
+rdown push PLAN.md --title "Architecture Notes"
+git diff --stat | rdown push - --title "Branch Diff"
+
+# Inspect daemon health &amp; linked SKILL.md
+rdown status
+
+# Stop background daemon cleanly
+rdown stop</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <span>◆ rdown — Live Rust Markdown Companion for AI Coding Agents</span>
+        <div style="display: flex; gap: 18px">
+          <a href="https://github.com/lazarok09/rdown" target="_blank" rel="noopener">Repository</a>
+          <a href="https://github.com/lazarok09/rdown/blob/main/README.md" target="_blank" rel="noopener">README</a>
+          <a href="https://github.com/lazarok09/rdown/tree/main/plugin/antigravity" target="_blank" rel="noopener">Antigravity Plugin</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Lightbox for full-res mockup inspection -->
+    <div class="lightbox" id="lightbox" role="dialog" aria-label="Mockup preview">
+      <img id="lightbox-img" alt="Full resolution UI showcase" />
+    </div>
+
+    <script>
+      (function () {
+        // ---- Theme Switcher (Obsidian / Pitch dark-only) ----
+        const themeBtns = document.querySelectorAll("[data-set-theme]");
+        themeBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const theme = btn.getAttribute("data-set-theme") || "obsidian";
+            document.documentElement.dataset.theme = theme;
+            themeBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+          });
+        });
+
+        // ---- Copy Code Buttons ----
+        document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-copy-target");
+            const el = id ? document.getElementById(id) : null;
+            if (!el) return;
+            try {
+              await navigator.clipboard.writeText(el.textContent || "");
+              btn.textContent = "Copied ✓";
+              setTimeout(() => (btn.textContent = "Copy"), 1400);
+            } catch {
+              btn.textContent = "Failed";
+            }
+          });
+        });
+
+        // ---- Lightbox ----
+        const lightbox = document.getElementById("lightbox");
+        const lightboxImg = document.getElementById("lightbox-img");
+        document.querySelectorAll("[data-lightbox]").forEach((card) => {
+          const open = () => {
+            const src = card.getAttribute("data-lightbox");
+            if (!src) return;
+            lightboxImg.src = src;
+            lightbox.classList.add("is-open");
+          };
+          card.addEventListener("click", open);
+          card.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              open();
+            }
+          });
+        });
+        lightbox.addEventListener("click", () => lightbox.classList.remove("is-open"));
+
+        // ---- Interactive rdown UI Sandbox ----
+        const TURNS = [
+          {
+            idx: 0,
+            num: "01",
+            title: "App Concept & Living Docs",
+            time: "11:42",
+            prompt: "Design a lightweight Rust companion that turns CLI agent responses into readable living docs.",
+            progress: ["Scanned workspace and compared 8 existing transcript viewers."],
+            originalHtml: `
+              <h3>Living Documentation Over Chat Logs</h3>
+              <p>Instead of mirroring another cluttered chat thread, <strong>rdown</strong> uses your prompts purely as invisible turn boundaries and top-right TOC anchors.</p>
+              <blockquote><strong>Key Principle:</strong> Prompts stay hidden by default (<code>[PROMPTS: OFF]</code>) so every response reads like a clean technical document.</blockquote>
+            `,
+            refinedHtml: null,
+          },
+          {
+            idx: 1,
+            num: "02",
+            title: "Zero-C-Dep WSL2 Stack",
+            time: "11:46",
+            prompt: "Avoid heavy GTK/WebKitGTK compile dependencies on WSL2 while keeping native Windows 11 HiDPI crispness.",
+            progress: ["Verified msedge.exe and chrome.exe WSL2 interop paths."],
+            originalHtml: `
+              <h3>Pure-Rust Daemon + Native Chromeless Shell</h3>
+              <p>By embedding the Vite TypeScript bundle via <code>rust-embed</code> inside an Axum localhost daemon, <code>cargo build --release</code> needs zero system C packages.</p>
+              <table>
+                <thead><tr><th>Layer</th><th>Implementation</th><th>Benefit</th></tr></thead>
+                <tbody>
+                  <tr><td>Daemon</td><td>Rust + Axum + Tokio</td><td>Single 15 MB binary</td></tr>
+                  <tr><td>Desktop Surface</td><td><code>msedge.exe --app</code></td><td>ClearType HiDPI + Win+→ snap</td></tr>
+                  <tr><td>Security</td><td>256-bit Bearer + Origin</td><td>Loopback-only isolation</td></tr>
+                </tbody>
+              </table>
+            `,
+            refinedHtml: null,
+          },
+          {
+            idx: 2,
+            num: "03",
+            title: "Hybrid Per-Section Refine",
+            time: "11:51",
+            prompt: "Add a Refine button on each section so I can rewrite it with a linked SKILL.md without polluting my live session.",
+            progress: [
+              "Verified `agy --output-format stream-json` NDJSON delta schema.",
+              "Implemented sidecar persistence under ~/.local/share/rdown/.",
+            ],
+            originalHtml: `
+              <h3>Two-Mode Section Refinement</h3>
+              <p>Every section exposes an inline non-overlapping Refine bar. Clicking <strong>✦ Refine</strong> streams a background rewrite with your configured <code>SKILL.md</code> and activates an <code>Original | Refined</code> toggle, while <strong>Send to Session</strong> continues the active conversation via <code>agy -r</code>.</p>
+            `,
+            refinedHtml: null,
+          },
+          {
+            idx: 3,
+            num: "04",
+            title: "Antigravity Plugin & MCP",
+            time: "11:55",
+            prompt: "Package hooks, MCP tools, and a starter readability skill into a single symlinkable Antigravity plugin.",
+            progress: ["Validated hooks.json flat handler schema and mcp_config.json."],
+            originalHtml: `
+              <h3>One-Symlink Plugin Activation</h3>
+              <p>Symlinking <code>plugin/antigravity</code> → <code>~/.gemini/config/plugins/rdown</code> wires up three components automatically:</p>
+              <pre><code>rdown (enabled)
+  ├── hooks.json      → SessionStart / PostInvocation / Stop (150ms)
+  ├── mcp_config.json → rdown_open, rdown_publish, rdown_status
+  └── SKILL.md        → Starter readability prompt for 1-click Refine</code></pre>
+            `,
+            refinedHtml: null,
+          },
+          {
+            idx: 4,
+            num: "05",
+            title: "Live Transcript Tailer & IPC",
+            time: "12:04",
+            prompt: "Explain the incremental byte-offset tailer and WebSocket broadcast hub.",
+            progress: [
+              "read_file crates/rdown-core/src/adapter/antigravity.rs",
+              "read_file crates/rdown-core/src/server.rs",
+              "Verified 11/11 unit & integration tests pass.",
+            ],
+            originalHtml: `
+              <h3>Live Transcript Tailer &amp; IPC</h3>
+              <p>The incremental byte-offset tailer watches <code>transcript_full.jsonl</code> using <code>notify</code> with an 80ms debounce window and tracks <code>(inode, byte_offset)</code> so rapid agent appends never re-parse earlier turns. If a writer flushes half of a JSON line, the reader holds its byte offset at the last newline until the line completes, then broadcasts typed <code>toc_updated</code> and <code>interaction_updated</code> frames over <code>/ws</code>.</p>
+              <pre><code>pub struct AntigravityTailer {
+    path: PathBuf,
+    inode: Option&lt;u64&gt;,
+    byte_offset: u64,
+}</code></pre>
+            `,
+            refinedMarkdownChunks: [
+              "<h3>Live Transcript Tailer &amp; IPC — Executive Summary</h3>",
+              "<blockquote><strong>Zero-reparse live streaming:</strong> Tracks <code>(inode, byte_offset)</code> and buffers partial lines until <code>\\n</code> so fast agent output never flickers or duplicates turns.</blockquote>",
+              "<table><thead><tr><th>Stage</th><th>Mechanism</th><th>Guarantee</th></tr></thead><tbody>",
+              "<tr><td>File Watcher</td><td><code>notify</code> (80ms debounce)</td><td>Instant push, low CPU</td></tr>",
+              "<tr><td>Offset Tailer</td><td><code>SeekFrom::Start(offset)</code></td><td>Partial JSON-safe, rotation-safe</td></tr>",
+              "<tr><td>WS Hub</td><td>Axum <code>broadcast::Sender</code></td><td>Live TOC + section updates</td></tr>",
+              "</tbody></table>",
+              "<pre><code>JSONL append ──▶ AntigravityTailer ──▶ Axum /ws ──▶ Living-Doc Reader</code></pre>",
+            ],
+            refinedHtml: null,
+          },
+        ];
+
+        const demoState = {
+          visibleStart: 4, // Starts anchored on Turn 05 ONLY!
+          showPrompts: false,
+          showToc: true,
+          activeTurn: 4,
+          refineOpenFor: null,
+          streamingFor: null,
+          streamBuffer: "",
+          activeViews: new Map(), // idx -> "original" | "refined"
+          refinedStore: new Map(), // idx -> html
+          streamTimer: null,
+        };
+
+        const scrollEl = document.getElementById("demo-scroll");
+        const tocEl = document.getElementById("demo-toc");
+        const workspaceEl = document.getElementById("demo-workspace");
+        const promptsBtn = document.getElementById("demo-prompts-btn");
+        const promptsLabel = document.getElementById("demo-prompts-label");
+        const tocBtn = document.getElementById("demo-toc-btn");
+        const resetBtn = document.getElementById("demo-reset-btn");
+
+        function stopStream() {
+          if (demoState.streamTimer) {
+            clearInterval(demoState.streamTimer);
+            demoState.streamTimer = null;
+          }
+          demoState.streamingFor = null;
+        }
+
+        function runDemoRefine(turnIdx) {
+          stopStream();
+          const turn = TURNS[turnIdx];
+          const chunks = turn.refinedMarkdownChunks || [
+            `<h3>${turn.title} (Refined)</h3>`,
+            `<blockquote><strong>Refined via <code>rdown-readability/SKILL.md</code>:</strong> Tightened for rapid human scanning with zero prompt repetition.</blockquote>`,
+            turn.originalHtml,
+          ];
+          demoState.streamingFor = turnIdx;
+          demoState.streamBuffer = "";
+          demoState.activeViews.set(turnIdx, "refined");
+          renderDemo();
+
+          let i = 0;
+          demoState.streamTimer = setInterval(() => {
+            if (i >= chunks.length) {
+              stopStream();
+              demoState.refinedStore.set(turnIdx, chunks.join(""));
+              demoState.refineOpenFor = null;
+              renderDemo();
+              return;
+            }
+            demoState.streamBuffer += chunks[i++];
+            const body = scrollEl.querySelector(`[data-demo-body="${turnIdx}"]`);
+            if (body) body.innerHTML = demoState.streamBuffer;
+          }, 170);
+        }
+
+        function loadPrevious() {
+          if (demoState.visibleStart <= 0) return;
+          const prevHeight = scrollEl.scrollHeight;
+          const prevTop = scrollEl.scrollTop;
+          demoState.visibleStart -= 1;
+          demoState.activeTurn = demoState.visibleStart;
+          renderDemo();
+          const nextHeight = scrollEl.scrollHeight;
+          scrollEl.scrollTop = prevTop + (nextHeight - prevHeight);
+        }
+
+        function jumpToTurn(idx) {
+          if (idx < demoState.visibleStart) {
+            demoState.visibleStart = idx;
+          }
+          demoState.activeTurn = idx;
+          renderDemo();
+          const el = scrollEl.querySelector(`[data-demo-turn="${idx}"]`);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function renderDemo() {
+          promptsLabel.textContent = demoState.showPrompts ? "ON" : "OFF";
+          promptsBtn.classList.toggle("is-active", demoState.showPrompts);
+          tocBtn.classList.toggle("is-active", demoState.showToc);
+          workspaceEl.classList.toggle("toc-hidden", !demoState.showToc);
+
+          // Render Reader
+          scrollEl.innerHTML = "";
+          if (demoState.visibleStart > 0) {
+            const loadBtn = document.createElement("button");
+            loadBtn.type = "button";
+            loadBtn.className = "demo-load-prev";
+            loadBtn.innerHTML = `
+              <span><strong style="color:var(--accent-primary)">↑</strong> Load previous interaction (${demoState.visibleStart} earlier)</span>
+              <kbd class="keycap">[</kbd>
+            `;
+            loadBtn.addEventListener("click", loadPrevious);
+            scrollEl.appendChild(loadBtn);
+          }
+
+          for (let i = demoState.visibleStart; i < TURNS.length; i++) {
+            const t = TURNS[i];
+            const block = document.createElement("div");
+            block.className = "demo-turn";
+            block.dataset.demoTurn = String(i);
+
+            const div = document.createElement("div");
+            div.className = "turn-divider";
+            div.innerHTML = `<span>TURN ${t.num}</span><span class="turn-rule"></span><span>${t.time}</span>`;
+            block.appendChild(div);
+
+            if (demoState.showPrompts) {
+              const p = document.createElement("div");
+              p.className = "demo-prompt";
+              p.innerHTML = `<div class="demo-prompt-kicker">USER PROMPT</div><div>${t.prompt}</div>`;
+              block.appendChild(p);
+            }
+
+            if (t.progress.length > 0) {
+              const det = document.createElement("details");
+              det.className = "demo-progress";
+              det.innerHTML = `
+                <summary>▸ ${t.progress.length} intermediate progress ${t.progress.length === 1 ? "update" : "updates"}</summary>
+                <div class="demo-progress-body">${t.progress.map((x) => `<div>✓ ${x}</div>`).join("")}</div>
+              `;
+              block.appendChild(det);
+            }
+
+            const hasRefined = demoState.refinedStore.has(i);
+            const isStreaming = demoState.streamingFor === i;
+            const view = demoState.activeViews.get(i) || "original";
+            const showingRefined = isStreaming || (hasRefined && view === "refined");
+
+            const card = document.createElement("div");
+            card.className = showingRefined ? "demo-card is-refined" : "demo-card";
+
+            const bar = document.createElement("div");
+            bar.className = "demo-card-bar";
+
+            const left = document.createElement("div");
+            left.className = "demo-card-bar-left";
+            if (showingRefined) {
+              left.innerHTML = `<span class="rdown-pill is-amber" style="height:21px;cursor:default">${isStreaming ? "✦ REFINING…" : "✦ REFINED"}</span>`;
+            } else {
+              left.innerHTML = `<span class="mono" style="font-size:10.5px;color:var(--text-dim)">${t.title}</span>`;
+            }
+            bar.appendChild(left);
+
+            const right = document.createElement("div");
+            right.className = "demo-card-bar-right";
+            if (hasRefined && !isStreaming) {
+              const seg = document.createElement("div");
+              seg.className = "seg-toggle";
+              const bOrig = document.createElement("button");
+              bOrig.type = "button";
+              bOrig.className = view === "original" ? "seg-btn is-active" : "seg-btn";
+              bOrig.textContent = "Original";
+              bOrig.onclick = () => {
+                demoState.activeViews.set(i, "original");
+                renderDemo();
+              };
+              const bRef = document.createElement("button");
+              bRef.type = "button";
+              bRef.className = view === "refined" ? "seg-btn is-active is-amber" : "seg-btn";
+              bRef.textContent = "Refined";
+              bRef.onclick = () => {
+                demoState.activeViews.set(i, "refined");
+                renderDemo();
+              };
+              seg.append(bOrig, bRef);
+              right.appendChild(seg);
+            }
+
+            const refTrigger = document.createElement("button");
+            refTrigger.type = "button";
+            refTrigger.className = "demo-refine-trigger";
+            refTrigger.textContent = "✦ Refine";
+            refTrigger.onclick = () => {
+              demoState.refineOpenFor = demoState.refineOpenFor === i ? null : i;
+              renderDemo();
+            };
+            right.appendChild(refTrigger);
+            bar.appendChild(right);
+            card.appendChild(bar);
+
+            if (demoState.refineOpenFor === i || isStreaming) {
+              const drawer = document.createElement("div");
+              drawer.className = "demo-refine-drawer";
+              drawer.innerHTML = `
+                <textarea ${isStreaming ? "disabled" : ""} placeholder="Optional instruction — leave empty to run linked rdown-readability/SKILL.md in place…"></textarea>
+                <div class="demo-refine-actions">
+                  <span class="mono" style="font-size:10.5px;color:var(--text-dim)">${
+                    isStreaming
+                      ? "● Streaming tokens from agy -p…"
+                      : "Inline drawer never overlaps section text"
+                  }</span>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="rdown-pill" data-close-ref>Close</button>
+                    <button type="button" class="demo-refine-trigger" data-run-ref ${isStreaming ? "disabled" : ""}>✦ Run Refine</button>
+                  </div>
+                </div>
+              `;
+              drawer.querySelector("[data-close-ref]").onclick = () => {
+                stopStream();
+                demoState.refineOpenFor = null;
+                renderDemo();
+              };
+              drawer.querySelector("[data-run-ref]").onclick = () => runDemoRefine(i);
+              card.appendChild(drawer);
+            }
+
+            const body = document.createElement("div");
+            body.className = "demo-prose";
+            body.dataset.demoBody = String(i);
+            body.innerHTML = isStreaming
+              ? demoState.streamBuffer || "<em>Streaming refined Markdown…</em>"
+              : showingRefined
+              ? demoState.refinedStore.get(i)
+              : t.originalHtml;
+            card.appendChild(body);
+            block.appendChild(card);
+            scrollEl.appendChild(block);
+          }
+
+          // Render Sticky TOC
+          tocEl.innerHTML = `<div class="demo-toc-head">INDEX // 0${TURNS.length} TURNS</div>`;
+          for (const t of TURNS) {
+            const loaded = t.idx >= demoState.visibleStart;
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = [
+              "demo-toc-item",
+              loaded ? "" : "is-unloaded",
+              demoState.activeTurn === t.idx ? "is-active" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            item.innerHTML = `
+              <span class="demo-toc-num">${t.num}</span>
+              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.title}</span>
+              ${
+                demoState.refinedStore.has(t.idx)
+                  ? `<span style="width:6px;height:6px;border-radius:50%;background:var(--accent-editorial)"></span>`
+                  : !loaded
+                  ? `<span class="mono" style="font-size:9.5px;color:var(--text-dim)">↑</span>`
+                  : ""
+              }
+            `;
+            item.onclick = () => jumpToTurn(t.idx);
+            tocEl.appendChild(item);
+          }
+        }
+
+        promptsBtn.addEventListener("click", () => {
+          demoState.showPrompts = !demoState.showPrompts;
+          renderDemo();
+        });
+
+        tocBtn.addEventListener("click", () => {
+          demoState.showToc = !demoState.showToc;
+          renderDemo();
+        });
+
+        resetBtn.addEventListener("click", () => {
+          stopStream();
+          demoState.visibleStart = 4;
+          demoState.showPrompts = false;
+          demoState.showToc = true;
+          demoState.activeTurn = 4;
+          demoState.refineOpenFor = null;
+          demoState.activeViews.clear();
+          demoState.refinedStore.clear();
+          renderDemo();
+        });
+
+        // Keyboard shortcuts work directly on the landing page demo too!
+        window.addEventListener("keydown", (ev) => {
+          const tag = ev.target && ev.target.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || ev.ctrlKey || ev.metaKey || ev.altKey) {
+            return;
+          }
+          if (ev.key === "Escape") {
+            lightbox.classList.remove("is-open");
+            if (demoState.refineOpenFor !== null) {
+              stopStream();
+              demoState.refineOpenFor = null;
+              renderDemo();
+            }
+          } else if (ev.key === "[") {
+            loadPrevious();
+          } else if (ev.key === "p") {
+            demoState.showPrompts = !demoState.showPrompts;
+            renderDemo();
+          } else if (ev.key === "t") {
+            demoState.showToc = !demoState.showToc;
+            renderDemo();
+          }
+        });
+
+        renderDemo();
+      })();
+    </script>
+  </body>
+</html>

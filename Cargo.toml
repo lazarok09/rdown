@@ -14,7 +14,7 @@ default-members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/lazarok/rdown"
+repository = "https://github.com/lazarok09/rdown"
 description = "Live Rust Markdown companion for AI coding agents"
 
 [workspace.dependencies]
