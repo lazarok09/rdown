@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="obsidianBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#11141d" />
+      <stop offset="100%" stop-color="#0a0c11" />
+    </linearGradient>
+    <radialGradient id="cyanGlow" cx="52%" cy="22%" r="58%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
+    </radialGradient>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <clipPath id="squircle">
+      <rect x="44" y="44" width="936" height="936" rx="224" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle)">
+    <rect x="44" y="44" width="936" height="936" fill="url(#obsidianBg)" />
+    <rect x="44" y="44" width="936" height="936" fill="url(#cyanGlow)" />
+    <!-- Subtle Swiss Precision Grid -->
+    <g stroke="#222a3c" stroke-opacity="0.28" stroke-width="2">
+      <line x1="128" y1="44" x2="128" y2="980" />
+      <line x1="256" y1="44" x2="256" y2="980" />
+      <line x1="384" y1="44" x2="384" y2="980" />
+      <line x1="512" y1="44" x2="512" y2="980" />
+      <line x1="640" y1="44" x2="640" y2="980" />
+      <line x1="768" y1="44" x2="768" y2="980" />
+      <line x1="896" y1="44" x2="896" y2="980" />
+      <line x1="44" y1="128" x2="980" y2="128" />
+      <line x1="44" y1="256" x2="980" y2="256" />
+      <line x1="44" y1="384" x2="980" y2="384" />
+      <line x1="44" y1="512" x2="980" y2="512" />
+      <line x1="44" y1="640" x2="980" y2="640" />
+      <line x1="44" y1="768" x2="980" y2="768" />
+      <line x1="44" y1="896" x2="980" y2="896" />
+    </g>
+  </g>
+
+  <!-- Crisp architectural rim -->
+  <rect x="50" y="50" width="924" height="924" rx="220" fill="none" stroke="#38445e" stroke-width="14" />
+  <rect x="62" y="62" width="900" height="900" rx="210" fill="none" stroke="#22d3ee" stroke-opacity="0.3" stroke-width="4" />
+
+  <!-- Warm Amber editorial bar -->
+  <rect x="206" y="252" width="60" height="520" rx="30" fill="#f5b942" />
+
+  <!-- Clean living-doc prose lines -->
+  <rect x="336" y="260" width="290" height="76" rx="24" fill="#eceef4" />
+  <rect x="336" y="392" width="212" height="64" rx="22" fill="#c4cad8" fill-opacity="0.86" />
+  <rect x="336" y="512" width="148" height="60" rx="20" fill="#7b849b" fill-opacity="0.82" />
+
+  <!-- Electric Cyan Markdown-down arrow -->
+  <g filter="url(#softGlow)" fill="#22d3ee">
+    <rect x="640" y="376" width="68" height="284" rx="28" />
+    <polygon points="522,582 572,534 674,636 776,534 826,582 674,738" />
+  </g>
+
+  <!-- Acid Mint LIVE dot -->
+  <circle cx="766" cy="258" r="54" fill="#34d399" filter="url(#softGlow)" />
+</svg>

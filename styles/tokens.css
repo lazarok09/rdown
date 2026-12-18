@@ -1,0 +1,69 @@
+/* =====================================================================
+   rdown Showcase — Design Tokens (Dark-Only: Obsidian & Pitch)
+   Mobile-First Foundation
+   ===================================================================== */
+
+:root,
+[data-theme="obsidian"] {
+  --bg-canvas: #0b0d12;
+  --bg-surface: #11141c;
+  --bg-elevated: #171b26;
+  --bg-code: #0e1118;
+  --bg-nav: rgba(11, 13, 18, 0.9);
+  --bg-scrim: rgba(5, 7, 10, 0.78);
+
+  --border-subtle: #1f2433;
+  --border-strong: #2e364a;
+
+  --text-primary: #eceef4;
+  --text-body: #c4cad8;
+  --text-muted: #7b849b;
+  --text-dim: #50586e;
+
+  --accent-live: #34d399;
+  --accent-live-bg: rgba(52, 211, 153, 0.12);
+  --accent-primary: #22d3ee;
+  --accent-primary-bg: rgba(34, 211, 238, 0.12);
+  --accent-editorial: #f5b942;
+  --accent-edit-bg: rgba(245, 185, 66, 0.12);
+  --accent-error: #f87171;
+
+  --grid-line: rgba(31, 36, 51, 0.45);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+
+  --nav-height: 56px;
+  --container-pad: 16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --tap-min: 40px;
+
+  --z-nav: 40;
+  --z-drawer: 45;
+  --z-demo-toc: 20;
+  --z-lightbox: 100;
+}
+
+[data-theme="pitch"] {
+  --bg-canvas: #09090b;
+  --bg-surface: #0f0f13;
+  --bg-elevated: #16161d;
+  --bg-code: #0b0b0f;
+  --bg-nav: rgba(9, 9, 11, 0.92);
+  --border-subtle: #222229;
+  --border-strong: #32323e;
+  --grid-line: rgba(34, 34, 41, 0.55);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --container-pad: 24px;
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --nav-height: 60px;
+  }
+}

@@ -385,12 +385,15 @@ async fn serve_static_fallback(uri: axum::http::Uri) -> Response {
 fn serve_embedded_path(path: &str) -> Response {
     match UiAssets::get(path) {
         Some(file) => {
-            let mime = mime_guess::from_path(path).first_or_octet_stream();
-            (
-                [(header::CONTENT_TYPE, mime.as_ref().to_string())],
-                file.data,
-            )
-                .into_response()
+            let mime = if path.ends_with(".webmanifest") {
+                "application/manifest+json".to_string()
+            } else {
+                mime_guess::from_path(path)
+                    .first_or_octet_stream()
+                    .as_ref()
+                    .to_string()
+            };
+            ([(header::CONTENT_TYPE, mime)], file.data).into_response()
         }
         None => (
             StatusCode::NOT_FOUND,

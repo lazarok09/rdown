@@ -132,9 +132,11 @@ body {
   border-radius: 4px;
 }
 
-.brand-mark {
-  color: var(--accent-primary);
-  font-size: 11px;
+.brand-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  border-radius: 3px;
 }
 
 .live-pill {

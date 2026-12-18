@@ -21,7 +21,7 @@ export function renderTopbar(container: HTMLElement, props: TopbarProps): void {
 
   const brand = document.createElement("div");
   brand.className = "brand-badge";
-  brand.innerHTML = `<span class="brand-mark">◆</span><span>RDOWN</span>`;
+  brand.innerHTML = `<img src="/icon.svg" class="brand-icon" alt="" width="16" height="16" /><span>RDOWN</span>`;
   left.appendChild(brand);
 
   const livePill = document.createElement("div");

@@ -2,7 +2,7 @@
 <html lang="en" data-theme="obsidian">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>rdown — Live Rust Markdown Companion for AI Coding Agents</title>
     <meta
       name="description"
@@ -25,1202 +25,19 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <style>
-      /* =====================================================================
-         rdown Showcase — Dark-Only V1 Obsidian + V3 Swiss Precision Grid
-         ===================================================================== */
-      :root,
-      [data-theme="obsidian"] {
-        --bg-canvas: #0b0d12;
-        --bg-surface: #11141c;
-        --bg-elevated: #171b26;
-        --bg-code: #0e1118;
-        --border-subtle: #1f2433;
-        --border-strong: #2e364a;
-        --text-primary: #eceef4;
-        --text-body: #c4cad8;
-        --text-muted: #7b849b;
-        --text-dim: #50586e;
-        --accent-live: #34d399;
-        --accent-live-bg: rgba(52, 211, 153, 0.12);
-        --accent-primary: #22d3ee;
-        --accent-primary-bg: rgba(34, 211, 238, 0.12);
-        --accent-editorial: #f5b942;
-        --accent-edit-bg: rgba(245, 185, 66, 0.12);
-        --accent-error: #f87171;
-        --grid-line: rgba(31, 36, 51, 0.45);
-        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-        --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
-      }
-
-      [data-theme="pitch"] {
-        --bg-canvas: #09090b;
-        --bg-surface: #0f0f13;
-        --bg-elevated: #16161d;
-        --bg-code: #0b0b0f;
-        --border-subtle: #222229;
-        --border-strong: #32323e;
-        --grid-line: rgba(34, 34, 41, 0.55);
-      }
-
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
-
-      html {
-        scroll-behavior: smooth;
-        background: var(--bg-canvas);
-        color: var(--text-body);
-        color-scheme: dark;
-      }
-
-      body {
-        margin: 0;
-        font-family: var(--font-sans);
-        font-size: 15px;
-        line-height: 1.65;
-        background-color: var(--bg-canvas);
-        background-image:
-          radial-gradient(ellipse 70% 42% at 50% -10%, rgba(34, 211, 238, 0.1), transparent 70%),
-          linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-          linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-        background-size: 100% 100%, 64px 64px, 64px 64px;
-        background-position: top center, top center, top center;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
-
-      code,
-      .mono {
-        font-family: var(--font-mono);
-      }
-
-      .container {
-        width: 100%;
-        max-width: 1180px;
-        margin: 0 auto;
-        padding: 0 24px;
-      }
-
-      /* =====================================================================
-         Top Navigation Bar
-         ===================================================================== */
-      .site-nav {
-        position: sticky;
-        top: 0;
-        z-index: 40;
-        background: rgba(11, 13, 18, 0.86);
-        backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      [data-theme="pitch"] .site-nav {
-        background: rgba(9, 9, 11, 0.88);
-      }
-
-      .nav-inner {
-        height: 60px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-      }
-
-      .nav-brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        font-family: var(--font-mono);
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        color: var(--text-primary);
-        font-size: 13px;
-      }
-
-      .brand-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 9px;
-        background: var(--bg-elevated);
-        border: 1px solid var(--border-strong);
-        border-radius: 5px;
-      }
-
-      .brand-chip .mark {
-        color: var(--accent-primary);
-      }
-
-      .nav-links {
-        display: flex;
-        align-items: center;
-        gap: 22px;
-        font-size: 13.5px;
-        color: var(--text-muted);
-      }
-
-      .nav-links a:hover {
-        color: var(--text-primary);
-      }
-
-      .nav-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .theme-switcher {
-        display: inline-flex;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 5px;
-        padding: 2px;
-      }
-
-      .theme-btn {
-        background: transparent;
-        border: none;
-        color: var(--text-muted);
-        font-family: var(--font-mono);
-        font-size: 11px;
-        padding: 4px 9px;
-        border-radius: 3px;
-        cursor: pointer;
-        transition: all 120ms ease;
-      }
-
-      .theme-btn.is-active {
-        background: var(--bg-elevated);
-        color: var(--text-primary);
-      }
-
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        height: 36px;
-        padding: 0 15px;
-        border-radius: 6px;
-        font-family: var(--font-mono);
-        font-size: 12px;
-        font-weight: 600;
-        border: 1px solid var(--border-strong);
-        background: var(--bg-surface);
-        color: var(--text-primary);
-        cursor: pointer;
-        transition: all 140ms ease;
-      }
-
-      .btn:hover {
-        border-color: var(--text-muted);
-        background: var(--bg-elevated);
-      }
-
-      .btn-primary {
-        background: var(--accent-primary-bg);
-        color: var(--accent-primary);
-        border-color: rgba(34, 211, 238, 0.55);
-      }
-
-      .btn-primary:hover {
-        background: rgba(34, 211, 238, 0.22);
-        border-color: var(--accent-primary);
-      }
-
-      .btn-live {
-        background: var(--accent-live-bg);
-        color: var(--accent-live);
-        border-color: rgba(52, 211, 153, 0.45);
-      }
-
-      /* =====================================================================
-         Hero
-         ===================================================================== */
-      .hero {
-        padding: 64px 0 36px;
-        text-align: center;
-      }
-
-      .hero-kicker {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        letter-spacing: 0.08em;
-        color: var(--accent-live);
-        background: var(--accent-live-bg);
-        border: 1px solid rgba(52, 211, 153, 0.35);
-        padding: 4px 12px;
-        border-radius: 999px;
-        margin-bottom: 20px;
-      }
-
-      .live-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: currentColor;
-        display: inline-block;
-        box-shadow: 0 0 8px currentColor;
-      }
-
-      .hero h1 {
-        margin: 0 auto 16px;
-        max-width: 18ch;
-        font-size: clamp(2.2rem, 5vw, 3.6rem);
-        line-height: 1.08;
-        letter-spacing: -0.03em;
-        color: var(--text-primary);
-        font-weight: 700;
-      }
-
-      .hero h1 .accent-cyan {
-        color: var(--accent-primary);
-      }
-
-      .hero-sub {
-        margin: 0 auto 28px;
-        max-width: 62ch;
-        font-size: 16.5px;
-        color: var(--text-muted);
-      }
-
-      .hero-ctas {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 18px;
-      }
-
-      .hero-hints {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 18px;
-        flex-wrap: wrap;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        color: var(--text-dim);
-      }
-
-      .keycap {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 19px;
-        height: 19px;
-        padding: 0 5px;
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        color: var(--text-primary);
-        background: var(--bg-elevated);
-        border: 1px solid var(--border-strong);
-        border-radius: 4px;
-        box-shadow: 0 1px 0 var(--border-subtle);
-      }
-
-      /* =====================================================================
-         Interactive Split-Screen UI Simulator (Centerpiece Showcase)
-         ===================================================================== */
-      .demo-section {
-        padding: 16px 0 72px;
-      }
-
-      .demo-callout-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
-        padding: 10px 14px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        color: var(--text-muted);
-      }
-
-      .demo-callout-bar strong {
-        color: var(--accent-primary);
-      }
-
-      .demo-frame {
-        display: grid;
-        grid-template-columns: 36% 64%;
-        min-height: 620px;
-        border: 1px solid var(--border-strong);
-        border-radius: 10px;
-        overflow: hidden;
-        background: var(--bg-canvas);
-        box-shadow:
-          0 28px 80px rgba(0, 0, 0, 0.58),
-          0 0 0 1px rgba(34, 211, 238, 0.08);
-      }
-
-      /* Left pane: WSL2 Antigravity Terminal */
-      .term-pane {
-        background: #080a0f;
-        border-right: 1px solid var(--border-strong);
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      .win-titlebar {
-        height: 36px;
-        padding: 0 12px;
-        background: #0e1118;
-        border-bottom: 1px solid var(--border-subtle);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-family: var(--font-mono);
-        font-size: 11px;
-        color: var(--text-muted);
-        user-select: none;
-      }
-
-      .win-dots {
-        display: flex;
-        gap: 6px;
-        opacity: 0.55;
-      }
-
-      .win-dots span {
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-        background: var(--border-strong);
-      }
-
-      .term-body {
-        flex: 1;
-        padding: 16px;
-        font-family: var(--font-mono);
-        font-size: 12px;
-        line-height: 1.65;
-        color: #9ba5ba;
-        overflow-y: auto;
-      }
-
-      .term-cmd {
-        color: var(--text-primary);
-      }
-
-      .term-green {
-        color: var(--accent-live);
-      }
-
-      .term-cyan {
-        color: var(--accent-primary);
-      }
-
-      .term-amber {
-        color: var(--accent-editorial);
-      }
-
-      .term-dim {
-        color: var(--text-dim);
-      }
-
-      .term-input-bar {
-        padding: 10px 14px;
-        border-top: 1px solid var(--border-subtle);
-        background: #0b0d14;
-        font-family: var(--font-mono);
-        font-size: 12px;
-        color: var(--text-primary);
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .term-cursor {
-        display: inline-block;
-        width: 7px;
-        height: 14px;
-        background: var(--accent-primary);
-        animation: blink 1.1s steps(2) infinite;
-      }
-
-      @keyframes blink {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0; }
-      }
-
-      /* Right pane: Live Interactive rdown Companion */
-      .rdown-pane {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-        background: var(--bg-canvas);
-      }
-
-      .rdown-topbar {
-        height: 44px;
-        padding: 0 12px;
-        background: var(--bg-surface);
-        border-bottom: 1px solid var(--border-subtle);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-
-      .rdown-tb-group {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-      }
-
-      .rdown-badge {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        color: var(--text-primary);
-        background: var(--bg-elevated);
-        border: 1px solid var(--border-strong);
-        padding: 2px 7px;
-        border-radius: 4px;
-      }
-
-      .rdown-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        height: 25px;
-        padding: 0 8px;
-        border-radius: 4px;
-        border: 1px solid var(--border-subtle);
-        background: var(--bg-canvas);
-        color: var(--text-muted);
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        cursor: pointer;
-        transition: all 120ms ease;
-      }
-
-      .rdown-pill:hover {
-        border-color: var(--border-strong);
-        color: var(--text-primary);
-      }
-
-      .rdown-pill.is-live {
-        color: var(--accent-live);
-        background: var(--accent-live-bg);
-        border-color: rgba(52, 211, 153, 0.35);
-        cursor: default;
-      }
-
-      .rdown-pill.is-active {
-        color: var(--accent-primary);
-        background: var(--accent-primary-bg);
-        border-color: rgba(34, 211, 238, 0.45);
-      }
-
-      .rdown-pill.is-amber {
-        color: var(--accent-editorial);
-        background: var(--accent-edit-bg);
-        border-color: rgba(245, 185, 66, 0.35);
-      }
-
-      .rdown-workspace {
-        flex: 1;
-        min-height: 0;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 196px;
-        max-height: 540px;
-      }
-
-      .rdown-workspace.toc-hidden {
-        grid-template-columns: minmax(0, 1fr) 0px;
-      }
-
-      .rdown-workspace.toc-hidden .demo-toc {
-        display: none;
-      }
-
-      .demo-scroll {
-        overflow-y: auto;
-        padding: 18px 20px 36px;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-      }
-
-      .demo-load-prev {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 9px 12px;
-        background: var(--bg-surface);
-        color: var(--text-muted);
-        border: 1px dashed var(--border-strong);
-        border-radius: 6px;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        cursor: pointer;
-        transition: all 130ms ease;
-      }
-
-      .demo-load-prev:hover {
-        border-color: var(--accent-primary);
-        color: var(--text-primary);
-        background: var(--bg-elevated);
-      }
-
-      .demo-turn {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        animation: fadeIn 180ms ease;
-      }
-
-      @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(-4px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-
-      .turn-divider {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        letter-spacing: 0.08em;
-        color: var(--text-dim);
-      }
-
-      .turn-rule {
-        flex: 1;
-        height: 1px;
-        background: var(--border-subtle);
-      }
-
-      .demo-prompt {
-        padding: 9px 12px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-left: 3px solid var(--accent-primary);
-        border-radius: 4px;
-        font-size: 12.5px;
-        color: var(--text-primary);
-      }
-
-      .demo-prompt-kicker {
-        font-family: var(--font-mono);
-        font-size: 9.5px;
-        letter-spacing: 0.1em;
-        color: var(--accent-primary);
-        margin-bottom: 2px;
-      }
-
-      .demo-card {
-        border: 1px solid var(--border-subtle);
-        border-radius: 6px;
-        background: var(--bg-canvas);
-        overflow: hidden;
-      }
-
-      .demo-card.is-refined {
-        border-color: rgba(245, 185, 66, 0.42);
-      }
-
-      .demo-card-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 7px 12px;
-        background: var(--bg-surface);
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .demo-card-bar-left,
-      .demo-card-bar-right {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-      }
-
-      .seg-toggle {
-        display: inline-flex;
-        padding: 2px;
-        background: var(--bg-canvas);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-      }
-
-      .seg-btn {
-        border: none;
-        background: transparent;
-        color: var(--text-muted);
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        padding: 2px 7px;
-        border-radius: 3px;
-        cursor: pointer;
-      }
-
-      .seg-btn.is-active {
-        background: var(--bg-elevated);
-        color: var(--text-primary);
-      }
-
-      .seg-btn.is-active.is-amber {
-        background: var(--accent-edit-bg);
-        color: var(--accent-editorial);
-      }
-
-      .demo-refine-trigger {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 3px 8px;
-        border-radius: 4px;
-        border: 1px solid rgba(34, 211, 238, 0.4);
-        background: var(--accent-primary-bg);
-        color: var(--accent-primary);
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        cursor: pointer;
-      }
-
-      .demo-refine-drawer {
-        padding: 10px 12px;
-        background: var(--bg-surface);
-        border-bottom: 1px solid var(--border-strong);
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-
-      .demo-refine-drawer textarea {
-        width: 100%;
-        min-height: 44px;
-        resize: none;
-        padding: 7px 9px;
-        border-radius: 4px;
-        border: 1px solid var(--border-strong);
-        background: var(--bg-canvas);
-        color: var(--text-primary);
-        font-family: var(--font-sans);
-        font-size: 12px;
-        outline: none;
-      }
-
-      .demo-refine-drawer textarea:focus {
-        border-color: var(--accent-primary);
-      }
-
-      .demo-refine-actions {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-
-      .demo-prose {
-        padding: 14px 16px;
-        font-size: 13.5px;
-        line-height: 1.65;
-        color: var(--text-body);
-      }
-
-      .demo-prose h3 {
-        margin: 0 0 8px;
-        font-size: 16px;
-        color: var(--text-primary);
-      }
-
-      .demo-prose p {
-        margin: 0 0 10px;
-      }
-
-      .demo-prose blockquote {
-        margin: 10px 0;
-        padding: 8px 12px;
-        background: var(--bg-surface);
-        border-left: 3px solid var(--accent-editorial);
-        border-radius: 0 4px 4px 0;
-        color: var(--text-primary);
-        font-size: 12.5px;
-      }
-
-      .demo-prose table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 10px 0;
-        font-size: 12px;
-      }
-
-      .demo-prose th,
-      .demo-prose td {
-        padding: 6px 9px;
-        border: 1px solid var(--border-subtle);
-        text-align: left;
-      }
-
-      .demo-prose th {
-        background: var(--bg-surface);
-        color: var(--text-primary);
-      }
-
-      .demo-prose pre {
-        margin: 10px 0 0;
-        padding: 10px 12px;
-        background: var(--bg-code);
-        border: 1px solid var(--border-subtle);
-        border-radius: 5px;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        overflow-x: auto;
-        color: #d5dce8;
-      }
-
-      .demo-progress {
-        border: 1px solid var(--border-subtle);
-        border-radius: 5px;
-        background: var(--bg-surface);
-        font-family: var(--font-mono);
-        font-size: 11px;
-        color: var(--text-muted);
-      }
-
-      .demo-progress summary {
-        padding: 7px 10px;
-        cursor: pointer;
-        user-select: none;
-      }
-
-      .demo-progress-body {
-        border-top: 1px solid var(--border-subtle);
-        padding: 8px 10px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        font-size: 11px;
-      }
-
-      /* Right TOC Rail inside demo */
-      .demo-toc {
-        border-left: 1px solid var(--border-subtle);
-        background: var(--bg-surface);
-        padding: 10px 8px;
-        overflow-y: auto;
-      }
-
-      .demo-toc-head {
-        font-family: var(--font-mono);
-        font-size: 10px;
-        letter-spacing: 0.1em;
-        color: var(--text-dim);
-        padding: 0 6px 8px;
-        border-bottom: 1px solid var(--border-subtle);
-        margin-bottom: 8px;
-      }
-
-      .demo-toc-item {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 7px;
-        background: transparent;
-        border: none;
-        border-left: 2px solid transparent;
-        border-radius: 3px;
-        text-align: left;
-        font-size: 11.5px;
-        color: var(--text-body);
-        cursor: pointer;
-      }
-
-      .demo-toc-item.is-unloaded {
-        color: var(--text-dim);
-      }
-
-      .demo-toc-item.is-active {
-        border-left-color: var(--accent-primary);
-        color: var(--text-primary);
-        background: var(--bg-elevated);
-        font-weight: 600;
-      }
-
-      .demo-toc-item:hover {
-        background: var(--bg-elevated);
-        color: var(--text-primary);
-      }
-
-      .demo-toc-num {
-        font-family: var(--font-mono);
-        font-size: 10px;
-        color: var(--text-dim);
-      }
-
-      .demo-toc-item.is-active .demo-toc-num {
-        color: var(--accent-primary);
-      }
-
-      /* =====================================================================
-         Sections: Gallery, Pillars, Architecture, Install
-         ===================================================================== */
-      section.band {
-        padding: 68px 0;
-        border-top: 1px solid var(--border-subtle);
-      }
-
-      .section-kicker {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        color: var(--accent-primary);
-        margin-bottom: 8px;
-      }
-
-      .section-title {
-        margin: 0 0 10px;
-        font-size: clamp(1.5rem, 3vw, 2.15rem);
-        letter-spacing: -0.02em;
-        color: var(--text-primary);
-      }
-
-      .section-lead {
-        margin: 0 0 32px;
-        max-width: 64ch;
-        color: var(--text-muted);
-      }
-
-      /* Visual Showcase Gallery */
-      .gallery-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 20px;
-      }
-
-      .mockup-card {
-        border: 1px solid var(--border-subtle);
-        border-radius: 10px;
-        background: var(--bg-surface);
-        overflow: hidden;
-        transition: border-color 150ms ease, transform 150ms ease;
-        cursor: zoom-in;
-      }
-
-      .mockup-card:hover {
-        border-color: var(--accent-primary);
-        transform: translateY(-2px);
-      }
-
-      .mockup-card img {
-        display: block;
-        width: 100%;
-        height: auto;
-        border-bottom: 1px solid var(--border-subtle);
-      }
-
-      .mockup-meta {
-        padding: 16px 18px;
-      }
-
-      .mockup-tag {
-        display: inline-block;
-        font-family: var(--font-mono);
-        font-size: 10px;
-        letter-spacing: 0.1em;
-        padding: 2px 7px;
-        border-radius: 3px;
-        margin-bottom: 8px;
-      }
-
-      .mockup-tag.cyan {
-        color: var(--accent-primary);
-        background: var(--accent-primary-bg);
-      }
-
-      .mockup-tag.amber {
-        color: var(--accent-editorial);
-        background: var(--accent-edit-bg);
-      }
-
-      .mockup-meta h3 {
-        margin: 0 0 6px;
-        font-size: 16px;
-        color: var(--text-primary);
-      }
-
-      .mockup-meta p {
-        margin: 0;
-        font-size: 13.5px;
-        color: var(--text-muted);
-      }
-
-      /* Feature Bento Grid */
-      .bento-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
-      }
-
-      .bento-card {
-        padding: 22px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .bento-card:hover {
-        border-color: var(--border-strong);
-      }
-
-      .bento-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
-        border-radius: 6px;
-        font-family: var(--font-mono);
-        font-size: 14px;
-        background: var(--bg-elevated);
-        border: 1px solid var(--border-strong);
-        color: var(--accent-primary);
-      }
-
-      .bento-icon.amber { color: var(--accent-editorial); }
-      .bento-icon.live { color: var(--accent-live); }
-
-      .bento-card h3 {
-        margin: 0;
-        font-size: 15.5px;
-        color: var(--text-primary);
-      }
-
-      .bento-card p {
-        margin: 0;
-        font-size: 13.5px;
-        color: var(--text-muted);
-      }
-
-      /* Architecture Flow Strip */
-      .arch-flow {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 14px;
-        margin-bottom: 24px;
-      }
-
-      .arch-node {
-        padding: 18px;
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        background: var(--bg-surface);
-      }
-
-      .arch-step {
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        color: var(--accent-primary);
-        letter-spacing: 0.1em;
-        margin-bottom: 6px;
-      }
-
-      .arch-node h4 {
-        margin: 0 0 6px;
-        font-size: 14.5px;
-        color: var(--text-primary);
-      }
-
-      .arch-node p {
-        margin: 0;
-        font-size: 13px;
-        color: var(--text-muted);
-      }
-
-      .security-pills {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-
-      .sec-pill {
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        padding: 6px 11px;
-        border-radius: 5px;
-        background: var(--bg-code);
-        border: 1px solid var(--border-subtle);
-        color: var(--text-body);
-      }
-
-      .sec-pill strong {
-        color: var(--accent-live);
-      }
-
-      /* Install Terminal Block */
-      .install-grid {
-        display: grid;
-        grid-template-columns: 1.25fr 1fr;
-        gap: 20px;
-        align-items: start;
-      }
-
-      .code-card {
-        background: var(--bg-code);
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        overflow: hidden;
-      }
-
-      .code-card-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 9px 14px;
-        background: var(--bg-elevated);
-        border-bottom: 1px solid var(--border-subtle);
-        font-family: var(--font-mono);
-        font-size: 11px;
-        color: var(--text-muted);
-      }
-
-      .copy-btn {
-        background: transparent;
-        border: 1px solid var(--border-strong);
-        color: var(--text-muted);
-        border-radius: 4px;
-        padding: 3px 9px;
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        cursor: pointer;
-      }
-
-      .copy-btn:hover {
-        color: var(--text-primary);
-        border-color: var(--accent-primary);
-      }
-
-      .code-card pre {
-        margin: 0;
-        padding: 16px;
-        font-family: var(--font-mono);
-        font-size: 12.5px;
-        line-height: 1.65;
-        overflow-x: auto;
-        color: #d5dce8;
-      }
-
-      /* Lightbox Modal */
-      .lightbox {
-        position: fixed;
-        inset: 0;
-        z-index: 100;
-        background: rgba(5, 7, 10, 0.88);
-        backdrop-filter: blur(8px);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        cursor: zoom-out;
-      }
-
-      .lightbox.is-open {
-        display: flex;
-      }
-
-      .lightbox img {
-        max-width: min(1240px, 95vw);
-        max-height: 90vh;
-        border-radius: 8px;
-        border: 1px solid var(--border-strong);
-        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
-      }
-
-      /* Footer */
-      footer {
-        padding: 36px 0 48px;
-        border-top: 1px solid var(--border-subtle);
-        font-family: var(--font-mono);
-        font-size: 12px;
-        color: var(--text-dim);
-      }
-
-      .footer-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
-      }
-
-      footer a:hover {
-        color: var(--accent-primary);
-      }
-
-      /* Responsive */
-      @media (max-width: 960px) {
-        .demo-frame {
-          grid-template-columns: 1fr;
-        }
-        .term-pane {
-          border-right: none;
-          border-bottom: 1px solid var(--border-strong);
-          max-height: 220px;
-        }
-        .gallery-grid,
-        .install-grid {
-          grid-template-columns: 1fr;
-        }
-        .bento-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .arch-flow {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      @media (max-width: 640px) {
-        .nav-links {
-          display: none;
-        }
-        .rdown-workspace {
-          grid-template-columns: 1fr;
-        }
-        .demo-toc {
-          display: none;
-        }
-        .bento-grid,
-        .arch-flow {
-          grid-template-columns: 1fr;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/layout.css" />
+    <link rel="stylesheet" href="./styles/demo.css" />
   </head>
   <body>
     <header class="site-nav">
       <div class="container nav-inner">
         <a href="#" class="nav-brand">
           <span class="brand-chip"><span class="mark">◆</span><span>RDOWN</span></span>
-          <span style="color: var(--text-dim); font-weight: 500">v0.1.0</span>
+          <span class="nav-version">v0.1.0</span>
         </a>
+
         <nav class="nav-links" aria-label="Primary">
           <a href="#interactive-demo">Interactive UI</a>
           <a href="#showcase">Mockups</a>
@@ -1228,6 +45,7 @@
           <a href="#architecture">Architecture</a>
           <a href="#quickstart">Quickstart</a>
         </nav>
+
         <div class="nav-actions">
           <div class="theme-switcher" role="group" aria-label="Dark theme preset">
             <button type="button" class="theme-btn is-active" data-set-theme="obsidian">
@@ -1241,12 +59,53 @@
             href="https://github.com/lazarok09/rdown"
             target="_blank"
             rel="noopener"
-            class="btn btn-primary"
+            class="btn btn-primary nav-github-desktop"
+          >
+            GitHub ↗
+          </a>
+          <button
+            type="button"
+            class="nav-menu-btn"
+            id="mobile-menu-btn"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+          >
+            <span class="nav-menu-icon" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Drawer -->
+      <nav
+        id="mobile-nav-drawer"
+        class="mobile-nav-drawer"
+        aria-label="Mobile navigation"
+        hidden
+      >
+        <div class="mobile-nav-list">
+          <a href="#interactive-demo" data-mobile-nav-link>Interactive UI</a>
+          <a href="#showcase" data-mobile-nav-link>Mockups</a>
+          <a href="#features" data-mobile-nav-link>Features</a>
+          <a href="#architecture" data-mobile-nav-link>Architecture</a>
+          <a href="#quickstart" data-mobile-nav-link>Quickstart</a>
+        </div>
+        <div class="mobile-nav-footer">
+          <span class="mobile-nav-version">rdown v0.1.0 · Pure-Rust</span>
+          <a
+            href="https://github.com/lazarok09/rdown"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-primary btn-sm"
           >
             GitHub ↗
           </a>
         </div>
-      </div>
+      </nav>
     </header>
 
     <main>
@@ -1254,7 +113,7 @@
       <section class="hero">
         <div class="container">
           <div class="hero-kicker">
-            <span class="live-dot"></span>
+            <span class="live-dot" aria-hidden="true"></span>
             <span>PURE-RUST DAEMON · DARK-ONLY LIVING DOCS · ANTIGRAVITY V1</span>
           </div>
           <h1>
@@ -1280,32 +139,65 @@
             </a>
           </div>
           <div class="hero-hints">
-            <span><kbd class="keycap">[</kbd> Load previous turn</span>
-            <span><kbd class="keycap">p</kbd> Toggle prompts</span>
-            <span><kbd class="keycap">t</kbd> Toggle TOC rail</span>
+            <span class="hero-hint-kbd"><kbd class="keycap">[</kbd> Load previous turn</span>
+            <span class="hero-hint-kbd"><kbd class="keycap">p</kbd> Toggle prompts</span>
+            <span class="hero-hint-kbd"><kbd class="keycap">t</kbd> Toggle TOC rail</span>
+            <span class="hero-hint-touch">Tap-friendly mobile sandbox · Split-screen on desktop</span>
             <span>Zero GTK / WebKit deps</span>
           </div>
         </div>
       </section>
 
-      <!-- INTERACTIVE LIVE SPLIT-SCREEN DEMO -->
+      <!-- INTERACTIVE LIVE DEMO (Portable on Mobile / Split-Screen on Desktop) -->
       <section id="interactive-demo" class="demo-section">
         <div class="container">
           <div class="demo-callout-bar">
             <span>
-              <strong>INTERACTIVE UI SANDBOX</strong> — Click
-              <code>↑ Load previous interaction</code>, toggle <code>PROMPTS: OFF</code>, jump via
-              the right TOC, or click <code>✦ Refine</code> to stream an in-place rewrite.
+              <strong>INTERACTIVE UI SANDBOX</strong> — Try
+              <code>↑ Load previous</code>, toggle <code>PROMPTS</code>, jump via
+              <code>TOC</code>, or tap <code>✦ Refine</code> to stream an in-place rewrite.
             </span>
-            <button type="button" class="rdown-pill" id="demo-reset-btn">↺ Reset Demo</button>
+            <div class="demo-callout-actions">
+              <button type="button" class="rdown-pill" id="demo-reset-btn">↺ Reset Demo</button>
+            </div>
           </div>
 
-          <div class="demo-frame">
-            <!-- Left: Simulated WSL2 Antigravity Terminal -->
-            <div class="term-pane">
+          <!-- Mobile Portable Pane Switcher (hidden at >= 960px where split-screen appears) -->
+          <div class="demo-pane-switcher" role="tablist" aria-label="Sandbox view switcher">
+            <button
+              type="button"
+              role="tab"
+              id="tab-reader"
+              class="demo-pane-tab is-active"
+              aria-selected="true"
+              aria-controls="pane-reader"
+              data-pane-target="reader"
+            >
+              <span class="tab-accent">◆</span>
+              <span>rdown Reader</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-terminal"
+              class="demo-pane-tab"
+              aria-selected="false"
+              aria-controls="pane-terminal"
+              data-pane-target="terminal"
+            >
+              <span>&gt;_ Terminal</span>
+              <span class="tab-live-badge" id="tab-term-badge" hidden>
+                <span class="live-dot" aria-hidden="true"></span>sync
+              </span>
+            </button>
+          </div>
+
+          <div class="demo-frame" id="demo-frame" data-mobile-pane="reader">
+            <!-- Left (or Terminal Tab on Mobile): Simulated WSL2 Antigravity Terminal -->
+            <div class="term-pane" id="pane-terminal" role="tabpanel" aria-labelledby="tab-terminal">
               <div class="win-titlebar">
-                <span>Ubuntu (WSL2) — agy</span>
-                <div class="win-dots"><span></span><span></span><span></span></div>
+                <span class="win-titlebar-label">Ubuntu (WSL2) — agy</span>
+                <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
               </div>
               <div class="term-body" id="demo-terminal-log">
                 <div><span class="term-cyan">lazarok@wsl2</span>:<span class="term-cmd">~/github/rdown$</span> rdown open</div>
@@ -1325,31 +217,37 @@
               <div class="term-input-bar">
                 <span class="term-cyan">&gt;</span>
                 <span>explain the incremental tailer and hybrid refine loop</span>
-                <span class="term-cursor"></span>
+                <span class="term-cursor" aria-hidden="true"></span>
               </div>
             </div>
 
-            <!-- Right: Live Interactive rdown Reader -->
-            <div class="rdown-pane">
+            <!-- Right (or Reader Tab on Mobile): Live Interactive rdown Reader -->
+            <div class="rdown-pane" id="pane-reader" role="tabpanel" aria-labelledby="tab-reader">
               <div class="win-titlebar">
-                <span>rdown — Living Markdown Companion (127.0.0.1:47890)</span>
-                <div class="win-dots"><span></span><span></span><span></span></div>
+                <span class="win-titlebar-label">rdown — Living Markdown Companion (127.0.0.1:47890)</span>
+                <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
               </div>
 
               <div class="rdown-topbar">
                 <div class="rdown-tb-group">
                   <span class="rdown-badge">◆ RDOWN</span>
-                  <span class="rdown-pill is-live"><span class="live-dot"></span>LIVE</span>
-                  <span class="rdown-pill" style="cursor: default">rdown-architecture (5t)</span>
+                  <span class="rdown-pill is-live"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
+                  <span class="rdown-pill rdown-session-pill" style="cursor: default">rdown-architecture (5t)</span>
                 </div>
                 <div class="rdown-tb-group">
-                  <button type="button" class="rdown-pill" id="demo-prompts-btn">
+                  <button type="button" class="rdown-pill" id="demo-prompts-btn" aria-pressed="false">
                     PROMPTS: <strong id="demo-prompts-label">OFF</strong>
                   </button>
-                  <span class="rdown-pill is-amber" style="cursor: default">
+                  <span class="rdown-pill is-amber rdown-skill-pill" style="cursor: default">
                     SKILL: <strong>rdown-readability</strong>
                   </span>
-                  <button type="button" class="rdown-pill is-active" id="demo-toc-btn">
+                  <button
+                    type="button"
+                    class="rdown-pill"
+                    id="demo-toc-btn"
+                    aria-expanded="false"
+                    aria-controls="demo-toc"
+                  >
                     TOC
                   </button>
                 </div>
@@ -1357,7 +255,8 @@
 
               <div class="rdown-workspace" id="demo-workspace">
                 <div class="demo-scroll" id="demo-scroll"></div>
-                <aside class="demo-toc" id="demo-toc"></aside>
+                <div class="demo-toc-backdrop" id="demo-toc-backdrop" aria-hidden="true"></div>
+                <aside class="demo-toc" id="demo-toc" aria-label="Session table of contents"></aside>
               </div>
             </div>
           </div>
@@ -1370,7 +269,7 @@
           <div class="section-kicker">UI SHOWCASE</div>
           <h2 class="section-title">Obsidian Editorial warmth meets Swiss Precision Grid.</h2>
           <p class="section-lead">
-            Designed dark-only from day one for zero eye strain beside a terminal. Click either
+            Designed dark-only from day one for zero eye strain beside a terminal. Tap or click either
             split-screen showcase to inspect in full resolution.
           </p>
 
@@ -1378,15 +277,19 @@
             <figure
               class="mockup-card"
               data-lightbox="./mockups/v3_swiss_precision.jpg"
+              data-lightbox-caption="Swiss Precision Chrome — Instrument Topbar & Inline Non-Overlapping Refine"
               tabindex="0"
               role="button"
               aria-label="Zoom Swiss Precision Grid showcase"
             >
-              <img
-                src="./mockups/v3_swiss_precision.jpg"
-                alt="rdown Swiss Precision Grid split-screen mockup"
-                loading="lazy"
-              />
+              <div class="mockup-media">
+                <img
+                  src="./mockups/v3_swiss_precision.jpg"
+                  alt="rdown Swiss Precision Grid split-screen mockup"
+                  loading="lazy"
+                />
+                <span class="mockup-zoom-chip" aria-hidden="true">⤢ Zoom</span>
+              </div>
               <figcaption class="mockup-meta">
                 <span class="mockup-tag cyan">SWISS PRECISION CHROME</span>
                 <h3>Instrument Topbar &amp; Inline Non-Overlapping Refine</h3>
@@ -1401,15 +304,19 @@
             <figure
               class="mockup-card"
               data-lightbox="./mockups/v1_obsidian_editorial.jpg"
+              data-lightbox-caption="Obsidian Editorial Canvas — Long-Form Readability Without Chat Clutter"
               tabindex="0"
               role="button"
               aria-label="Zoom Obsidian Editorial showcase"
             >
-              <img
-                src="./mockups/v1_obsidian_editorial.jpg"
-                alt="rdown Obsidian Editorial split-screen mockup"
-                loading="lazy"
-              />
+              <div class="mockup-media">
+                <img
+                  src="./mockups/v1_obsidian_editorial.jpg"
+                  alt="rdown Obsidian Editorial split-screen mockup"
+                  loading="lazy"
+                />
+                <span class="mockup-zoom-chip" aria-hidden="true">⤢ Zoom</span>
+              </div>
               <figcaption class="mockup-meta">
                 <span class="mockup-tag amber">OBSIDIAN EDITORIAL CANVAS</span>
                 <h3>Long-Form Readability Without Chat Clutter</h3>
@@ -1436,7 +343,7 @@
 
           <div class="bento-grid">
             <div class="bento-card">
-              <div class="bento-icon">¶</div>
+              <div class="bento-icon" aria-hidden="true">¶</div>
               <h3>Prompts Hidden by Default</h3>
               <p>
                 Strips <code>&lt;ADDITIONAL_METADATA&gt;</code> and hides your raw prompts under
@@ -1446,7 +353,7 @@
             </div>
 
             <div class="bento-card">
-              <div class="bento-icon">↑</div>
+              <div class="bento-icon" aria-hidden="true">↑</div>
               <h3>Latest-First + <code>+1</code> Chunk Loading</h3>
               <p>
                 Never dumps a 40-turn transcript in your face. Opens directly on the latest response
@@ -1456,7 +363,7 @@
             </div>
 
             <div class="bento-card">
-              <div class="bento-icon live">≡</div>
+              <div class="bento-icon live" aria-hidden="true">≡</div>
               <h3>Sticky Top-Right TOC Rail</h3>
               <p>
                 Every turn and <code>##</code>/<code>###</code> heading stays indexed in the top-right
@@ -1466,7 +373,7 @@
             </div>
 
             <div class="bento-card">
-              <div class="bento-icon amber">✦</div>
+              <div class="bento-icon amber" aria-hidden="true">✦</div>
               <h3>Hybrid Per-Section Refine</h3>
               <p>
                 <strong>1-click Refine</strong> streams a background <code>agy -p</code> rewrite using
@@ -1476,7 +383,7 @@
             </div>
 
             <div class="bento-card">
-              <div class="bento-icon">⚡</div>
+              <div class="bento-icon" aria-hidden="true">⚡</div>
               <h3>Native WSL2 Split-Screen</h3>
               <p>
                 Zero <code>sudo apt install</code> GTK/WebKit deps. Launches a dedicated chromeless
@@ -1486,7 +393,7 @@
             </div>
 
             <div class="bento-card">
-              <div class="bento-icon live">⇄</div>
+              <div class="bento-icon live" aria-hidden="true">⇄</div>
               <h3>Agent-Controlled via MCP &amp; Hooks</h3>
               <p>
                 Includes a ready-to-link Antigravity plugin with non-blocking lifecycle hooks
@@ -1606,7 +513,7 @@ rdown stop</pre>
     <footer>
       <div class="container footer-inner">
         <span>◆ rdown — Live Rust Markdown Companion for AI Coding Agents</span>
-        <div style="display: flex; gap: 18px">
+        <div class="footer-links">
           <a href="https://github.com/lazarok09/rdown" target="_blank" rel="noopener">Repository</a>
           <a href="https://github.com/lazarok09/rdown/blob/main/README.md" target="_blank" rel="noopener">README</a>
           <a href="https://github.com/lazarok09/rdown/tree/main/plugin/antigravity" target="_blank" rel="noopener">Antigravity Plugin</a>
@@ -1615,12 +522,18 @@ rdown stop</pre>
     </footer>
 
     <!-- Lightbox for full-res mockup inspection -->
-    <div class="lightbox" id="lightbox" role="dialog" aria-label="Mockup preview">
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Mockup preview">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close preview">
+        ✕ Close
+      </button>
       <img id="lightbox-img" alt="Full resolution UI showcase" />
+      <div class="lightbox-caption" id="lightbox-caption"></div>
     </div>
 
     <script>
       (function () {
+        const DESKTOP_MQ = window.matchMedia("(min-width: 960px)");
+
         // ---- Theme Switcher (Obsidian / Pitch dark-only) ----
         const themeBtns = document.querySelectorAll("[data-set-theme]");
         themeBtns.forEach((btn) => {
@@ -1630,6 +543,37 @@ rdown stop</pre>
             themeBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
           });
         });
+
+        // ---- Mobile Navigation Drawer ----
+        const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+        const mobileNavDrawer = document.getElementById("mobile-nav-drawer");
+
+        function setMobileMenu(open) {
+          if (!mobileMenuBtn || !mobileNavDrawer) return;
+          mobileMenuBtn.setAttribute("aria-expanded", String(open));
+          mobileNavDrawer.hidden = !open;
+          mobileNavDrawer.classList.toggle("is-open", open);
+        }
+
+        if (mobileMenuBtn && mobileNavDrawer) {
+          mobileMenuBtn.addEventListener("click", () => {
+            const isOpen = mobileMenuBtn.getAttribute("aria-expanded") === "true";
+            setMobileMenu(!isOpen);
+          });
+
+          mobileNavDrawer.querySelectorAll("[data-mobile-nav-link]").forEach((link) => {
+            link.addEventListener("click", () => setMobileMenu(false));
+          });
+
+          document.addEventListener("click", (e) => {
+            if (
+              mobileMenuBtn.getAttribute("aria-expanded") === "true" &&
+              !e.target.closest(".site-nav")
+            ) {
+              setMobileMenu(false);
+            }
+          });
+        }
 
         // ---- Copy Code Buttons ----
         document.querySelectorAll("[data-copy-target]").forEach((btn) => {
@@ -1650,12 +594,24 @@ rdown stop</pre>
         // ---- Lightbox ----
         const lightbox = document.getElementById("lightbox");
         const lightboxImg = document.getElementById("lightbox-img");
+        const lightboxCaption = document.getElementById("lightbox-caption");
+        const lightboxClose = document.getElementById("lightbox-close");
+
+        function closeLightbox() {
+          lightbox.classList.remove("is-open");
+          document.body.classList.remove("no-scroll");
+        }
+
         document.querySelectorAll("[data-lightbox]").forEach((card) => {
           const open = () => {
             const src = card.getAttribute("data-lightbox");
+            const caption = card.getAttribute("data-lightbox-caption") || "";
             if (!src) return;
             lightboxImg.src = src;
+            if (lightboxCaption) lightboxCaption.textContent = caption;
             lightbox.classList.add("is-open");
+            document.body.classList.add("no-scroll");
+            if (lightboxClose) lightboxClose.focus();
           };
           card.addEventListener("click", open);
           card.addEventListener("keydown", (e) => {
@@ -1665,7 +621,54 @@ rdown stop</pre>
             }
           });
         });
-        lightbox.addEventListener("click", () => lightbox.classList.remove("is-open"));
+
+        lightbox.addEventListener("click", (e) => {
+          if (e.target === lightbox || e.target === lightboxImg) {
+            closeLightbox();
+          }
+        });
+        if (lightboxClose) {
+          lightboxClose.addEventListener("click", closeLightbox);
+        }
+
+        // ---- Mobile Sandbox Pane Switcher (Reader <-> Terminal) ----
+        const demoFrame = document.getElementById("demo-frame");
+        const paneTabs = document.querySelectorAll("[data-pane-target]");
+        const termLogEl = document.getElementById("demo-terminal-log");
+        const termBadgeEl = document.getElementById("tab-term-badge");
+        const initialTermHtml = termLogEl ? termLogEl.innerHTML : "";
+
+        function setMobilePane(pane) {
+          if (!demoFrame) return;
+          demoFrame.dataset.mobilePane = pane;
+          paneTabs.forEach((tab) => {
+            const active = tab.getAttribute("data-pane-target") === pane;
+            tab.classList.toggle("is-active", active);
+            tab.setAttribute("aria-selected", String(active));
+          });
+          if (pane === "terminal" && termBadgeEl) {
+            termBadgeEl.hidden = true;
+          }
+        }
+
+        function appendTermLog(className, text) {
+          if (!termLogEl) return;
+          const line = document.createElement("div");
+          line.className = className;
+          line.textContent = text;
+          termLogEl.appendChild(line);
+          termLogEl.scrollTop = termLogEl.scrollHeight;
+          if (demoFrame && demoFrame.dataset.mobilePane !== "terminal" && termBadgeEl) {
+            termBadgeEl.hidden = false;
+          }
+        }
+
+        paneTabs.forEach((tab) => {
+          tab.addEventListener("click", () => {
+            const target = tab.getAttribute("data-pane-target") || "reader";
+            setMobilePane(target);
+          });
+        });
 
         // ---- Interactive rdown UI Sandbox ----
         const TURNS = [
@@ -1693,14 +696,16 @@ rdown stop</pre>
             originalHtml: `
               <h3>Pure-Rust Daemon + Native Chromeless Shell</h3>
               <p>By embedding the Vite TypeScript bundle via <code>rust-embed</code> inside an Axum localhost daemon, <code>cargo build --release</code> needs zero system C packages.</p>
-              <table>
-                <thead><tr><th>Layer</th><th>Implementation</th><th>Benefit</th></tr></thead>
-                <tbody>
-                  <tr><td>Daemon</td><td>Rust + Axum + Tokio</td><td>Single 15 MB binary</td></tr>
-                  <tr><td>Desktop Surface</td><td><code>msedge.exe --app</code></td><td>ClearType HiDPI + Win+→ snap</td></tr>
-                  <tr><td>Security</td><td>256-bit Bearer + Origin</td><td>Loopback-only isolation</td></tr>
-                </tbody>
-              </table>
+              <div class="demo-table-wrap">
+                <table>
+                  <thead><tr><th>Layer</th><th>Implementation</th><th>Benefit</th></tr></thead>
+                  <tbody>
+                    <tr><td>Daemon</td><td>Rust + Axum + Tokio</td><td>Single 15 MB binary</td></tr>
+                    <tr><td>Desktop Surface</td><td><code>msedge.exe --app</code></td><td>ClearType HiDPI + Win+→ snap</td></tr>
+                    <tr><td>Security</td><td>256-bit Bearer + Origin</td><td>Loopback-only isolation</td></tr>
+                  </tbody>
+                </table>
+              </div>
             `,
             refinedHtml: null,
           },
@@ -1760,11 +765,11 @@ rdown stop</pre>
             refinedMarkdownChunks: [
               "<h3>Live Transcript Tailer &amp; IPC — Executive Summary</h3>",
               "<blockquote><strong>Zero-reparse live streaming:</strong> Tracks <code>(inode, byte_offset)</code> and buffers partial lines until <code>\\n</code> so fast agent output never flickers or duplicates turns.</blockquote>",
-              "<table><thead><tr><th>Stage</th><th>Mechanism</th><th>Guarantee</th></tr></thead><tbody>",
+              '<div class="demo-table-wrap"><table><thead><tr><th>Stage</th><th>Mechanism</th><th>Guarantee</th></tr></thead><tbody>',
               "<tr><td>File Watcher</td><td><code>notify</code> (80ms debounce)</td><td>Instant push, low CPU</td></tr>",
               "<tr><td>Offset Tailer</td><td><code>SeekFrom::Start(offset)</code></td><td>Partial JSON-safe, rotation-safe</td></tr>",
               "<tr><td>WS Hub</td><td>Axum <code>broadcast::Sender</code></td><td>Live TOC + section updates</td></tr>",
-              "</tbody></table>",
+              "</tbody></table></div>",
               "<pre><code>JSONL append ──▶ AntigravityTailer ──▶ Axum /ws ──▶ Living-Doc Reader</code></pre>",
             ],
             refinedHtml: null,
@@ -1774,7 +779,8 @@ rdown stop</pre>
         const demoState = {
           visibleStart: 4, // Starts anchored on Turn 05 ONLY!
           showPrompts: false,
-          showToc: true,
+          showTocDesktop: true,
+          showTocMobile: false,
           activeTurn: 4,
           refineOpenFor: null,
           streamingFor: null,
@@ -1786,11 +792,16 @@ rdown stop</pre>
 
         const scrollEl = document.getElementById("demo-scroll");
         const tocEl = document.getElementById("demo-toc");
+        const tocBackdropEl = document.getElementById("demo-toc-backdrop");
         const workspaceEl = document.getElementById("demo-workspace");
         const promptsBtn = document.getElementById("demo-prompts-btn");
         const promptsLabel = document.getElementById("demo-prompts-label");
         const tocBtn = document.getElementById("demo-toc-btn");
         const resetBtn = document.getElementById("demo-reset-btn");
+
+        function isDesktop() {
+          return DESKTOP_MQ.matches;
+        }
 
         function stopStream() {
           if (demoState.streamTimer) {
@@ -1811,6 +822,7 @@ rdown stop</pre>
           demoState.streamingFor = turnIdx;
           demoState.streamBuffer = "";
           demoState.activeViews.set(turnIdx, "refined");
+          appendTermLog("term-amber", `[refine] spawning agy -p on Turn ${turn.num} (rdown-readability)`);
           renderDemo();
 
           let i = 0;
@@ -1819,6 +831,7 @@ rdown stop</pre>
               stopStream();
               demoState.refinedStore.set(turnIdx, chunks.join(""));
               demoState.refineOpenFor = null;
+              appendTermLog("term-green", `✓ Turn ${turn.num} refined sidecar saved & broadcast over /ws`);
               renderDemo();
               return;
             }
@@ -1834,6 +847,7 @@ rdown stop</pre>
           const prevTop = scrollEl.scrollTop;
           demoState.visibleStart -= 1;
           demoState.activeTurn = demoState.visibleStart;
+          appendTermLog("term-dim", `[api] GET /interactions?before=${demoState.visibleStart + 1}&limit=1 → Turn ${TURNS[demoState.visibleStart].num}`);
           renderDemo();
           const nextHeight = scrollEl.scrollHeight;
           scrollEl.scrollTop = prevTop + (nextHeight - prevHeight);
@@ -1844,16 +858,28 @@ rdown stop</pre>
             demoState.visibleStart = idx;
           }
           demoState.activeTurn = idx;
+          if (!isDesktop()) {
+            demoState.showTocMobile = false;
+          }
           renderDemo();
           const el = scrollEl.querySelector(`[data-demo-turn="${idx}"]`);
           if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
         }
 
+        function syncTocState() {
+          const desktop = isDesktop();
+          const active = desktop ? demoState.showTocDesktop : demoState.showTocMobile;
+          tocBtn.classList.toggle("is-active", active);
+          tocBtn.setAttribute("aria-expanded", String(active));
+          workspaceEl.classList.toggle("toc-hidden", desktop && !demoState.showTocDesktop);
+          workspaceEl.classList.toggle("toc-open-mobile", !desktop && demoState.showTocMobile);
+        }
+
         function renderDemo() {
           promptsLabel.textContent = demoState.showPrompts ? "ON" : "OFF";
           promptsBtn.classList.toggle("is-active", demoState.showPrompts);
-          tocBtn.classList.toggle("is-active", demoState.showToc);
-          workspaceEl.classList.toggle("toc-hidden", !demoState.showToc);
+          promptsBtn.setAttribute("aria-pressed", String(demoState.showPrompts));
+          syncTocState();
 
           // Render Reader
           scrollEl.innerHTML = "";
@@ -1911,9 +937,9 @@ rdown stop</pre>
             const left = document.createElement("div");
             left.className = "demo-card-bar-left";
             if (showingRefined) {
-              left.innerHTML = `<span class="rdown-pill is-amber" style="height:21px;cursor:default">${isStreaming ? "✦ REFINING…" : "✦ REFINED"}</span>`;
+              left.innerHTML = `<span class="rdown-pill is-amber" style="min-height:22px;padding:0 7px;cursor:default">${isStreaming ? "✦ REFINING…" : "✦ REFINED"}</span>`;
             } else {
-              left.innerHTML = `<span class="mono" style="font-size:10.5px;color:var(--text-dim)">${t.title}</span>`;
+              left.innerHTML = `<span class="demo-card-title">${t.title}</span>`;
             }
             bar.appendChild(left);
 
@@ -1960,12 +986,12 @@ rdown stop</pre>
               drawer.innerHTML = `
                 <textarea ${isStreaming ? "disabled" : ""} placeholder="Optional instruction — leave empty to run linked rdown-readability/SKILL.md in place…"></textarea>
                 <div class="demo-refine-actions">
-                  <span class="mono" style="font-size:10.5px;color:var(--text-dim)">${
+                  <span class="demo-refine-status">${
                     isStreaming
                       ? "● Streaming tokens from agy -p…"
-                      : "Inline drawer never overlaps section text"
+                      : "SKILL: rdown-readability · Inline drawer never overlaps text"
                   }</span>
-                  <div style="display:flex;gap:6px">
+                  <div class="demo-refine-buttons">
                     <button type="button" class="rdown-pill" data-close-ref>Close</button>
                     <button type="button" class="demo-refine-trigger" data-run-ref ${isStreaming ? "disabled" : ""}>✦ Run Refine</button>
                   </div>
@@ -1993,8 +1019,21 @@ rdown stop</pre>
             scrollEl.appendChild(block);
           }
 
-          // Render Sticky TOC
-          tocEl.innerHTML = `<div class="demo-toc-head">INDEX // 0${TURNS.length} TURNS</div>`;
+          // Render Sticky / Slide-Over TOC
+          tocEl.innerHTML = `
+            <div class="demo-toc-head">
+              <span>INDEX // 0${TURNS.length} TURNS</span>
+              <button type="button" class="demo-toc-close" id="demo-toc-close-btn" aria-label="Close table of contents">✕</button>
+            </div>
+          `;
+          const closeTocBtn = tocEl.querySelector("#demo-toc-close-btn");
+          if (closeTocBtn) {
+            closeTocBtn.addEventListener("click", () => {
+              demoState.showTocMobile = false;
+              syncTocState();
+            });
+          }
+
           for (const t of TURNS) {
             const loaded = t.idx >= demoState.visibleStart;
             const item = document.createElement("button");
@@ -2011,9 +1050,9 @@ rdown stop</pre>
               <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.title}</span>
               ${
                 demoState.refinedStore.has(t.idx)
-                  ? `<span style="width:6px;height:6px;border-radius:50%;background:var(--accent-editorial)"></span>`
+                  ? `<span style="width:6px;height:6px;border-radius:50%;background:var(--accent-editorial);flex-shrink:0"></span>`
                   : !loaded
-                  ? `<span class="mono" style="font-size:9.5px;color:var(--text-dim)">↑</span>`
+                  ? `<span class="mono" style="font-size:9.5px;color:var(--text-dim);flex-shrink:0">↑</span>`
                   : ""
               }
             `;
@@ -2028,20 +1067,43 @@ rdown stop</pre>
         });
 
         tocBtn.addEventListener("click", () => {
-          demoState.showToc = !demoState.showToc;
-          renderDemo();
+          if (isDesktop()) {
+            demoState.showTocDesktop = !demoState.showTocDesktop;
+          } else {
+            demoState.showTocMobile = !demoState.showTocMobile;
+          }
+          syncTocState();
         });
+
+        if (tocBackdropEl) {
+          tocBackdropEl.addEventListener("click", () => {
+            demoState.showTocMobile = false;
+            syncTocState();
+          });
+        }
 
         resetBtn.addEventListener("click", () => {
           stopStream();
           demoState.visibleStart = 4;
           demoState.showPrompts = false;
-          demoState.showToc = true;
+          demoState.showTocDesktop = true;
+          demoState.showTocMobile = false;
           demoState.activeTurn = 4;
           demoState.refineOpenFor = null;
           demoState.activeViews.clear();
           demoState.refinedStore.clear();
+          if (termLogEl) termLogEl.innerHTML = initialTermHtml;
+          if (termBadgeEl) termBadgeEl.hidden = true;
+          setMobilePane("reader");
           renderDemo();
+        });
+
+        DESKTOP_MQ.addEventListener("change", () => {
+          if (isDesktop()) {
+            setMobileMenu(false);
+            demoState.showTocMobile = false;
+          }
+          syncTocState();
         });
 
         // Keyboard shortcuts work directly on the landing page demo too!
@@ -2051,7 +1113,12 @@ rdown stop</pre>
             return;
           }
           if (ev.key === "Escape") {
-            lightbox.classList.remove("is-open");
+            closeLightbox();
+            setMobileMenu(false);
+            if (!isDesktop() && demoState.showTocMobile) {
+              demoState.showTocMobile = false;
+              syncTocState();
+            }
             if (demoState.refineOpenFor !== null) {
               stopStream();
               demoState.refineOpenFor = null;
@@ -2063,8 +1130,12 @@ rdown stop</pre>
             demoState.showPrompts = !demoState.showPrompts;
             renderDemo();
           } else if (ev.key === "t") {
-            demoState.showToc = !demoState.showToc;
-            renderDemo();
+            if (isDesktop()) {
+              demoState.showTocDesktop = !demoState.showTocDesktop;
+            } else {
+              demoState.showTocMobile = !demoState.showTocMobile;
+            }
+            syncTocState();
           }
         });
 

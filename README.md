@@ -1,6 +1,8 @@
 <div align="center">
 
-# `◆ rdown`
+<img src="./assets/icon-192.png" alt="rdown icon" width="84" height="84" />
+
+# `rdown`
 
 ### **Live Rust Markdown Companion for AI Coding Agents**
 
