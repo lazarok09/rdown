@@ -1,0 +1,83 @@
+rdown Source-Available Reciprocal Commercial License (Version 1.0)
+
+Copyright (c) 2026 lazarok09 (lazarok09@gmail.com)
+Repository: https://github.com/lazarok09/rdown
+
+Permission is hereby granted to use, copy, modify, and distribute this software
+and its accompanying documentation ("the Software") strictly subject to the
+conditions below.
+
+================================================================================
+1. PERSONAL AND NON-COMMERCIAL USE
+================================================================================
+
+You may freely use, copy, modify, and redistribute the Software for personal,
+hobby, educational, or non-commercial purposes, provided that:
+  (a) You retain this copyright notice and license text in all copies or
+      substantial portions of the Software; and
+  (b) Any public redistribution includes visible credit to the original author
+      (lazarok09) and a link to https://github.com/lazarok09/rdown.
+
+================================================================================
+2. COMMERCIAL USE CONDITIONS
+================================================================================
+
+Use of the Software by any company, business, commercial organization, or
+individual in connection with commercial or revenue-generating activities
+("Commercial Use") is permitted ONLY IF the company or organization complies
+with ALL THREE of the following mandatory conditions:
+
+  (a) OPEN-SOURCE ALL UPDATES AND MODIFICATIONS
+      If you modify, extend, adapt, or build updates upon the Software, you
+      must publicly release the complete corresponding source code of all such
+      modifications and updates in a publicly accessible repository (e.g., on
+      GitHub) under this same License, at no charge, no later than the date you
+      begin using or deploying those changes.
+
+  (b) PUBLIC ATTRIBUTION AND REPOSITORY LINK
+      You must display clear, visible credit to the original author (lazarok09)
+      and a working link to the official repository:
+        https://github.com/lazarok09/rdown
+      This credit and link must appear in your product documentation, About /
+      Credits page, internal/external developer documentation, and/or the
+      README of any public repository containing your updates.
+
+  (c) EMAIL NOTIFICATION OF COMMERCIAL USAGE
+      You must send an email notification to:
+        lazarok09@gmail.com
+      with the subject line "rdown Commercial Usage Notice" before or within
+      fourteen (14) days of beginning Commercial Use. The email must include:
+        - Your company or organization name;
+        - Confirmation that your organization is using rdown; and
+        - The public URL to your open-sourced updates repository (if you have
+          made any modifications to the Software).
+
+================================================================================
+3. ALTERNATIVE COMMERCIAL LICENSING
+================================================================================
+
+If your company or organization wishes to use or modify the Software
+commercially without open-sourcing its modifications, you must obtain a
+separate written commercial license from the copyright holder by contacting
+lazarok09@gmail.com.
+
+================================================================================
+4. TERMINATION
+================================================================================
+
+Any failure to comply with the conditions in Section 1 or Section 2
+automatically terminates your rights under this License. Rights may be
+reinstated only upon full compliance and written confirmation from the
+copyright holder.
+
+================================================================================
+5. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY
+================================================================================
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
+OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

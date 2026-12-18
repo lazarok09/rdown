@@ -8,14 +8,18 @@
 
 Turn long terminal AI outputs into clean, readable notes — prompts hidden by default, latest turn first, sticky TOC, and 1-click per-section Refine.
 
+[![Antigravity Only](https://img.shields.io/badge/Works_With-Antigravity_CLI_Only_(v0.1)-f5b942?style=for-the-badge&labelColor=11141c)](#agent-support)
 [![Live Showcase](https://img.shields.io/badge/Live_UI_Showcase-lazarok09.github.io%2Frdown-22d3ee?style=for-the-badge&labelColor=11141c)](https://lazarok09.github.io/rdown/)
 [![Pure Rust](https://img.shields.io/badge/Pure_Rust-Zero_GTK_Deps-34d399?style=for-the-badge&labelColor=11141c)](#install)
+[![License](https://img.shields.io/badge/License-Reciprocal_Commercial-eceef4?style=for-the-badge&labelColor=11141c)](./LICENSE)
+
+> **Note:** `rdown` currently supports **Antigravity CLI (`agy`) only**. Claude Code, Codex, and OpenCode adapters are planned via the `TranscriptAdapter` trait (and you can already push any local Markdown file via `rdown push`).
 
 <br />
 
 <img src="./mockups/v3_swiss_precision.jpg" alt="rdown split-screen beside WSL2 terminal" width="100%" />
 
-<sub><em>Terminal agent on the left · <code>rdown</code> living-doc reader on the right. Try the interactive UI at <a href="https://lazarok09.github.io/rdown/">lazarok09.github.io/rdown</a>.</em></sub>
+<sub><em>Antigravity terminal on the left · <code>rdown</code> living-doc reader on the right. Try the interactive preview at <a href="https://lazarok09.github.io/rdown/">lazarok09.github.io/rdown</a>.</em></sub>
 
 </div>
 
@@ -51,22 +55,99 @@ Turn long terminal AI outputs into clean, readable notes — prompts hidden by d
 - **Prompts hidden by default** — Read AI output like clean documentation instead of a chat log. Press `p` anytime to show prompts.
 - **Latest turn first + `+1` upward loading** — Opens on the latest response. Press `[` (or click **↑ Load previous interaction**) to load one earlier turn at a time without losing your scroll position.
 - **Sticky top-right TOC** — Every turn and `##` / `###` heading stays indexed. Click an earlier turn to load and jump straight to it.
-- **Per-section `✦ Refine`** — 1-click background rewrite using your own `SKILL.md` (with **Original | Refined** toggle), or **Send to Session** to keep talking in your live agent session.
+- **Per-section `✦ Refine`** — 1-click background rewrite using your own `SKILL.md` (with **Original | Refined** toggle), or **Send to Session** to keep talking in your live Antigravity session.
 - **Zero extra output cost** — Reads local Antigravity transcripts straight from disk in real time.
 
 ---
 
 ## Install
 
-Requires **Rust (`cargo`)** and **Bun**. No GTK or system GUI libraries needed.
+### Option 1: Prebuilt Binary *(Linux / WSL2 / macOS — once a `v*` release tag is published)*
+
+No Rust or Node/Bun required:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lazarok09/rdown/main/install.sh | sh
+
+# Activate Antigravity hooks, MCP server & bundled readability skill
+rdown plugin install
+
+# Launch beside your terminal
+rdown open
+```
+
+*(Each GitHub Release also publishes `SHA256SUMS.txt` and a Homebrew formula `rdown.rb` for `linux-x86_64`, `linux-aarch64`, `macos-arm64`, and `macos-x86_64`.)*
+
+---
+
+### Option 2: Build From Source (Self-Builders)
+
+#### Prerequisites
+- **Antigravity CLI (`agy`)** — required for live session tailing and `✦ Refine`
+- **Rust toolchain** (`rustup` / `cargo`, Rust 1.80+)
+- **Bun** (`bun`) — or **Node.js (`npm`)** to bundle the embedded web UI once
+- **No GTK / WebKit / `sudo apt install` packages needed** (builds as a single self-contained Rust binary)
+
+#### 1. Clone, Build & Install
 
 ```bash
 git clone https://github.com/lazarok09/rdown.git
 cd rdown
 
-make build     # builds embedded UI + release binary
-make install   # installs ~/.local/bin/rdown
-make plugin    # links ~/.gemini/config/plugins/rdown
+make build     # builds embedded UI (ui/dist) + release binary
+make test      # optional: run Rust unit & integration tests
+make install   # copies binary to ~/.local/bin/rdown
+```
+
+<details>
+<summary>Using <code>npm</code> instead of <code>bun</code>?</summary>
+
+```bash
+cd ui && npm install && npm run build && cd ..
+cargo build --release
+mkdir -p ~/.local/bin && cp target/release/rdown ~/.local/bin/rdown
+```
+
+</details>
+
+Make sure `~/.local/bin` is on your `PATH` (add to `~/.bashrc` or `~/.zshrc` if `which rdown` is empty):
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+#### 2. Activate the Antigravity Plugin *(Optional, Recommended)*
+
+Installs lifecycle hooks (auto-follow active session), MCP tools (`rdown_open`, `rdown_publish`), and the starter readability `SKILL.md` directly from the binary (no repo symlink needed):
+
+```bash
+rdown plugin install
+rdown plugin status
+agy plugin list   # should show: rdown (enabled)
+```
+
+*(For local plugin development against the git repo, `make plugin` symlinks instead.)*
+
+#### 3. Verify & Launch
+
+```bash
+rdown open        # starts daemon & opens chromeless window
+rdown status      # checks daemon health, active session & linked SKILL.md
+```
+
+**Platform Window Support:**
+- **WSL2 (Windows 11)**: Automatically launches a chromeless `msedge.exe --app` (or `chrome.exe --app`) window with its own profile — snap it beside Windows Terminal with `Win + →`.
+- **Linux / macOS**: Launches Chrome/Chromium/Edge/Brave in `--app` mode (falls back to `xdg-open` / `open`).
+- **Headless / SSH**: Run `rdown open --no-window` and open the printed localhost URL in any browser.
+
+#### Uninstall
+
+```bash
+rdown stop
+rdown plugin uninstall
+rm -f ~/.local/bin/rdown
+# Optional: remove config & cached refinements
+rm -rf ~/.config/rdown ~/.local/share/rdown
 ```
 
 ---
@@ -77,7 +158,6 @@ make plugin    # links ~/.gemini/config/plugins/rdown
 ```bash
 rdown open
 ```
-On WSL2, this pops open a chromeless Windows 11 window (`Win + →` to snap beside Windows Terminal).
 
 ### Push any Markdown file or piped output
 ```bash
@@ -88,7 +168,7 @@ rdown push PLAN.md --title "Implementation Plan"
 git log -n 10 --stat | rdown push - --title "Recent Commits"
 ```
 
-### Target a specific session or check status
+### Target a specific session or manage the daemon
 ```bash
 rdown open --session 5bd3bde6-c825-46aa-b2a8-87be526cbbed
 rdown status
@@ -132,5 +212,24 @@ window_mode = "auto" # "auto" | "edge" | "chrome" | "wry" | "browser" | "none"
 
 Built around a clean [`TranscriptAdapter`](./crates/rdown-core/src/adapter/mod.rs) trait:
 
-- **Antigravity CLI** — Supported today (live transcript tailing, [plugin hooks](./plugin/antigravity/hooks.json), [MCP tools](./plugin/antigravity/mcp_config.json), and hybrid `✦ Refine`).
-- **Claude Code / Codex / OpenCode** — Planned adapters.
+| Agent | Status | Notes |
+| :--- | :--- | :--- |
+| **Antigravity CLI (`agy`)** | **Supported (v0.1)** | Live transcript tailing, [plugin hooks](./plugin/antigravity/hooks.json), [MCP tools](./plugin/antigravity/mcp_config.json), and hybrid `✦ Refine`. |
+| **Claude Code** | Planned | JSONL transcript adapter (`~/.claude/projects/...`). |
+| **Codex CLI** | Planned | Session transcript adapter. |
+| **OpenCode** | Planned | Session transcript adapter. |
+| **Any CLI / Script** | **Supported via `rdown push`** | Pipe or push any `.md` file straight into the reader. |
+
+---
+
+## License
+
+Licensed under the [**rdown Source-Available Reciprocal Commercial License v1.0**](./LICENSE).
+
+- **Personal / non-commercial use**: Free to use, modify, and share with credit.
+- **Commercial use**: Permitted **only if** your company:
+  1. **Open-sources any updates/modifications** made to `rdown` under this same license;
+  2. **Credits `lazarok09` and links to** `https://github.com/lazarok09/rdown`; and
+  3. **Emails `lazarok09@gmail.com`** (*"rdown Commercial Usage Notice"*) confirming your company is using `rdown` (with a link to your public updates repo, if modified).
+
+Need a private closed-source commercial license? Contact `lazarok09@gmail.com`.

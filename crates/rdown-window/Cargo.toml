@@ -2,7 +2,7 @@
 name = "rdown-window"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 description = "Optional native wry/tao desktop window wrapper for rdown (excluded from workspace default-members)"
 
 [dependencies]

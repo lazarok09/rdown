@@ -1,5 +1,6 @@
 mod launcher;
 mod mcp;
+mod plugin;
 
 use chrono::Utc;
 use clap::{Parser, Subcommand};
@@ -63,10 +64,25 @@ enum Commands {
     HookNotify,
     /// Run the MCP stdio JSON-RPC 2.0 server
     Mcp,
+    /// Manage the bundled Antigravity plugin (hooks, MCP server, readability skill)
+    Plugin {
+        #[command(subcommand)]
+        action: PluginCommands,
+    },
     /// Print daemon health, active session, and linked SKILL.md status
     Status,
     /// Stop the running background daemon cleanly
     Stop,
+}
+
+#[derive(Subcommand, Debug)]
+enum PluginCommands {
+    /// Install the embedded Antigravity plugin into ~/.gemini/config/plugins/rdown
+    Install,
+    /// Remove the Antigravity plugin from ~/.gemini/config/plugins/rdown
+    Uninstall,
+    /// Show Antigravity plugin installation status
+    Status,
 }
 
 #[tokio::main]
@@ -102,6 +118,7 @@ async fn main() {
             Ok(())
         }
         Commands::Mcp => mcp::run_stdio_server(mcp::McpOptions::default()).await,
+        Commands::Plugin { action } => cmd_plugin(action),
         Commands::Status => cmd_status().await,
         Commands::Stop => cmd_stop().await,
     };
@@ -406,4 +423,29 @@ async fn cmd_stop() -> Result<(), String> {
     remove_runtime_info(&path);
     println!("Cleaned up stale rdown runtime state.");
     Ok(())
+}
+
+fn cmd_plugin(action: PluginCommands) -> Result<(), String> {
+    let dir = plugin::default_plugin_dir()?;
+    match action {
+        PluginCommands::Install => {
+            let skill_path = plugin::install_plugin_to(&dir)?;
+            println!("Installed Antigravity plugin to {}", dir.display());
+            println!("Bundled readability skill: {}", skill_path.display());
+            println!("Run `agy plugin list` to verify activation.");
+            Ok(())
+        }
+        PluginCommands::Uninstall => {
+            if plugin::uninstall_plugin_from(&dir)? {
+                println!("Removed Antigravity plugin from {}", dir.display());
+            } else {
+                println!("Antigravity plugin is not installed at {}", dir.display());
+            }
+            Ok(())
+        }
+        PluginCommands::Status => {
+            plugin::print_plugin_status(&dir);
+            Ok(())
+        }
+    }
 }

@@ -2,7 +2,7 @@
 name = "rdown-cli"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 description = "CLI, daemon launcher, Antigravity hook handler, and MCP server for rdown"
 
 [[bin]]
