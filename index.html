@@ -13,7 +13,7 @@
       property="og:description"
       content="Turn noisy terminal AI agent sessions into crisp, prompt-free living documentation with +1 upward loading, sticky TOC, and hybrid per-section Refine."
     />
-    <meta property="og:image" content="./mockups/v3_swiss_precision.jpg" />
+    <meta property="og:image" content="./assets/rdown_live_screenshot.png" />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#0b0d12" />
     <link rel="icon" href="./assets/favicon.ico" sizes="any" />
@@ -407,6 +407,35 @@ The incremental byte-offset tailer watches transcript_full.jsonl using notify wi
           <div class="gallery-grid">
             <figure
               class="mockup-card"
+              style="grid-column: 1 / -1"
+              data-lightbox="./assets/rdown_live_screenshot.png"
+              data-lightbox-caption="Real Live Capture — Compiled rdown v0.1.0 serving a 5-turn session with Obsidian theme, sticky TOC, and Refined view"
+              tabindex="0"
+              role="button"
+              aria-label="Zoom real live rdown screenshot"
+            >
+              <div class="mockup-media">
+                <img
+                  src="./assets/rdown_live_screenshot.png"
+                  alt="Real live screenshot captured from the compiled rdown binary"
+                  loading="lazy"
+                />
+                <span class="mockup-zoom-chip" aria-hidden="true">⤢ Zoom</span>
+              </div>
+              <figcaption class="mockup-meta">
+                <span class="mockup-tag" style="color:var(--accent-live);background:var(--accent-live-bg)">● REAL LIVE CAPTURE · v0.1.0</span>
+                <h3>Actual Compiled <code>rdown</code> Window in Action</h3>
+                <p>
+                  Captured directly from the embedded pure-Rust server: custom <code>rdown</code> icon,
+                  <code>● LIVE</code> status, <code>PROMPTS: OFF</code>, linked <code>SKILL: rdown-readability</code>,
+                  <code>↑ Load previous interaction</code>, <code>Original | Refined</code> segmented toggle,
+                  syntax-highlighted code, and sticky top-right TOC with sub-heading scroll-spy.
+                </p>
+              </figcaption>
+            </figure>
+
+            <figure
+              class="mockup-card"
               data-lightbox="./mockups/v3_swiss_precision.jpg"
               data-lightbox-caption="Swiss Precision Chrome — Instrument Topbar & Inline Non-Overlapping Refine"
               tabindex="0"
@@ -595,46 +624,44 @@ The incremental byte-offset tailer watches transcript_full.jsonl using notify wi
       <!-- QUICKSTART -->
       <section id="quickstart" class="band">
         <div class="container">
-          <div class="section-kicker">GET STARTED</div>
-          <h2 class="section-title">Build, install, and snap beside your terminal.</h2>
+          <div class="section-kicker">GET STARTED · ANTIGRAVITY CLI (v0.1)</div>
+          <h2 class="section-title">Install in one line, or build from source.</h2>
           <p class="section-lead">
-            Requires only Cargo and Bun. No system GUI libraries needed.
+            Currently supports <strong>Antigravity CLI (<code>agy</code>)</strong> for live sessions
+            (Claude Code, Codex, and OpenCode adapters planned). Zero GTK or system GUI packages needed.
           </p>
 
           <div class="install-grid">
             <div class="code-card">
               <div class="code-card-head">
-                <span>BUILD &amp; INSTALL (LINUX / WSL2 / MACOS)</span>
+                <span>QUICK INSTALL (PREBUILT BINARY · LINUX / WSL2 / MACOS)</span>
                 <button type="button" class="copy-btn" data-copy-target="install-cmd">Copy</button>
               </div>
-              <pre id="install-cmd">git clone https://github.com/lazarok09/rdown.git
-cd rdown
+              <pre id="install-cmd"># 1. Download prebuilt binary + verify SHA256
+curl -fsSL https://raw.githubusercontent.com/lazarok09/rdown/main/install.sh | sh
 
-make build     # builds ui/dist + pure-Rust release binary
-make test      # runs all unit &amp; integration tests
-make install   # installs ~/.local/bin/rdown
-make plugin    # links ~/.gemini/config/plugins/rdown
+# 2. Install embedded Antigravity hooks, MCP &amp; readability skill
+rdown plugin install
 
-rdown open     # pops open the chromeless split-screen window</pre>
+# 3. Launch chromeless split-screen window beside your terminal
+rdown open</pre>
             </div>
 
             <div class="code-card">
               <div class="code-card-head">
-                <span>EVERYDAY CLI COMMANDS</span>
+                <span>BUILD FROM SOURCE &amp; EVERYDAY CLI</span>
                 <button type="button" class="copy-btn" data-copy-target="cli-cmd">Copy</button>
               </div>
-              <pre id="cli-cmd"># Open or focus the live reader
-rdown open
+              <pre id="cli-cmd"># Self-builders (Rust + Bun or npm)
+git clone https://github.com/lazarok09/rdown.git &amp;&amp; cd rdown
+make build &amp;&amp; make install &amp;&amp; rdown plugin install
 
-# Push any Markdown note or piped output directly
-rdown push PLAN.md --title "Architecture Notes"
+# Push any Markdown file or piped output live
+rdown push docs/PLAN.md --title "Architecture Notes"
 git diff --stat | rdown push - --title "Branch Diff"
 
-# Inspect daemon health &amp; linked SKILL.md
-rdown status
-
-# Stop background daemon cleanly
-rdown stop</pre>
+# Check status or stop background daemon
+rdown status &amp;&amp; rdown stop</pre>
             </div>
           </div>
         </div>

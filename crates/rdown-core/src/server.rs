@@ -9,6 +9,8 @@ use crate::model::{
 };
 use crate::refine::{RefineEngine, RefineRequest};
 use crate::store::SidecarStore;
+use crate::tts::{TtsEngine, TtsStatusResponse, SAMPLE_RATE_HZ};
+use axum::body::Body;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -48,8 +50,10 @@ pub struct AppState {
     pub store: SidecarStore,
     pub events: broadcast::Sender<WsEvent>,
     pub refine: RefineEngine,
+    pub tts: Arc<TtsEngine>,
     pub active_session_id: RwLock<Option<String>>,
     pub connected_clients: AtomicUsize,
+    pub follow_paused: AtomicBool,
     pub use_cli_enrichment: bool,
     watcher: Mutex<Option<WatcherHandle>>,
 }
@@ -80,11 +84,23 @@ impl AppState {
             store,
             events,
             refine,
+            tts: Arc::new(TtsEngine::new()),
             active_session_id: RwLock::new(None),
             connected_clients: AtomicUsize::new(0),
+            // Default pinned: once an initial/default session is loaded, background
+            // hooks from other Antigravity terminals never steal focus unless the user
+            // explicitly enables AUTO follow.
+            follow_paused: AtomicBool::new(true),
             use_cli_enrichment,
             watcher: Mutex::new(None),
         })
+    }
+
+    pub fn set_follow_paused(&self, paused: bool) {
+        let previous = self.follow_paused.swap(paused, Ordering::Relaxed);
+        if previous != paused {
+            let _ = self.events.send(WsEvent::FollowStateChanged { paused });
+        }
     }
 
     pub async fn adapter(&self) -> AntigravityAdapter {
@@ -288,8 +304,11 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/sessions/{id}/refine", post(start_refine_handler))
         .route("/api/refine/{job_id}", delete(cancel_refine_handler))
+        .route("/api/tts/status", get(tts_status_handler))
+        .route("/api/tts/stream", post(tts_stream_handler))
         .route("/api/config", get(get_config_handler).put(put_config_handler))
         .route("/api/control/open", post(control_open_handler))
+        .route("/api/control/follow", post(control_follow_handler))
         .route("/api/control/hook-notify", post(control_hook_notify_handler))
         .route("/api/control/push", post(control_push_handler))
         .route("/ws", get(ws_handler))
@@ -413,6 +432,7 @@ async fn health_handler(State(state): State<Arc<AppState>>) -> Json<HealthRespon
         version: env!("CARGO_PKG_VERSION").to_string(),
         connected_clients: state.connected_clients.load(Ordering::Relaxed),
         active_session_id,
+        follow_paused: state.follow_paused.load(Ordering::Relaxed),
     })
 }
 
@@ -431,10 +451,17 @@ async fn list_sessions_handler(
     Ok(Json(sessions))
 }
 
+#[derive(Debug, Default, Deserialize)]
+struct BootstrapQuery {
+    #[serde(default)]
+    manual: bool,
+}
+
 async fn bootstrap_handler(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     AxumPath(session_id): AxumPath<String>,
+    Query(query): Query<BootstrapQuery>,
 ) -> Result<Json<SessionBootstrap>, StatusCode> {
     check_bearer_auth(&state, &headers)?;
     let adapter = state.adapter().await;
@@ -465,6 +492,10 @@ async fn bootstrap_handler(
         }
         Err(_) => return Err(StatusCode::NOT_FOUND),
     };
+
+    if query.manual {
+        state.set_follow_paused(true);
+    }
 
     // Start watching this session live.
     state
@@ -642,6 +673,83 @@ async fn cancel_refine_handler(
     Ok(Json(CancelRefineResponse { cancelled }))
 }
 
+// --- Built-in Pocket TTS Endpoints ---
+
+async fn tts_status_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Json<TtsStatusResponse>, StatusCode> {
+    check_bearer_auth(&state, &headers)?;
+    let cfg = state.config.read().await.clone();
+    let model_dir = cfg.resolved_tts_model_dir();
+    let status = state.tts.status(cfg.tts_voice, &model_dir).await;
+    Ok(Json(status))
+}
+
+#[derive(Debug, Deserialize)]
+struct TtsStreamBody {
+    text: String,
+    voice: Option<String>,
+    #[serde(default)]
+    normalize_markdown: bool,
+    skip_code_blocks: Option<bool>,
+}
+
+async fn tts_stream_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<TtsStreamBody>,
+) -> Result<Response, (StatusCode, String)> {
+    check_bearer_auth(&state, &headers).map_err(|s| (s, "Unauthorized".to_string()))?;
+
+    let cfg = state.config.read().await.clone();
+    let voice = body.voice.or_else(|| Some(cfg.tts_voice.clone()));
+    let skip_code_blocks = body.skip_code_blocks.unwrap_or(cfg.tts_skip_code_blocks);
+    let model_dir = cfg.resolved_tts_model_dir();
+
+    let stream = state
+        .tts
+        .synthesize_pcm_stream(
+            body.text,
+            voice,
+            model_dir,
+            body.normalize_markdown,
+            skip_code_blocks,
+        )
+        .await
+        .map_err(|err| {
+            let code = if err.contains("No speakable text") {
+                StatusCode::BAD_REQUEST
+            } else if err.contains("not installed") {
+                StatusCode::PRECONDITION_REQUIRED
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            (code, err)
+        })?;
+
+    let mut resp_headers = HeaderMap::new();
+    resp_headers.insert(
+        header::CONTENT_TYPE,
+        "application/octet-stream".parse().unwrap(),
+    );
+    resp_headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    resp_headers.insert(
+        header::HeaderName::from_static("x-tts-sample-rate"),
+        SAMPLE_RATE_HZ.to_string().parse().unwrap(),
+    );
+    resp_headers.insert(
+        header::HeaderName::from_static("x-tts-channels"),
+        "1".parse().unwrap(),
+    );
+    resp_headers.insert(
+        header::HeaderName::from_static("x-tts-format"),
+        "pcm_s16le".parse().unwrap(),
+    );
+
+    Ok((StatusCode::OK, resp_headers, Body::from_stream(stream)).into_response())
+}
+
 async fn get_config_handler(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -661,9 +769,14 @@ async fn put_config_handler(
     new_cfg
         .save_to(&state.config_path)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    {
+    let prev_follow = {
         let mut guard = state.config.write().await;
+        let prev = guard.follow_active_session;
         *guard = new_cfg.clone();
+        prev
+    };
+    if !prev_follow && new_cfg.follow_active_session {
+        state.set_follow_paused(false);
     }
     Ok(Json(new_cfg.to_response(&state.config_path)))
 }
@@ -689,7 +802,22 @@ async fn control_open_handler(
     Json(body): Json<ControlOpenBody>,
 ) -> Result<Json<ControlOpenResponse>, StatusCode> {
     check_bearer_auth(&state, &headers)?;
-    let target_session = match body.session_id.filter(|s| !s.trim().is_empty()) {
+    let explicit_session = body.session_id.filter(|s| !s.trim().is_empty());
+    let current_active = state.active_session_id.read().await.clone();
+    let connected = state.connected_clients.load(Ordering::Relaxed);
+    let follow_paused = state.follow_paused.load(Ordering::Relaxed);
+
+    // If a reader window is already connected & pinned and no explicit session was requested,
+    // keep the user's current session instead of stealing focus to the newest conversation.
+    if explicit_session.is_none() && connected > 0 && follow_paused && current_active.is_some() {
+        return Ok(Json(ControlOpenResponse {
+            ok: true,
+            session_id: current_active,
+            connected_clients: connected,
+        }));
+    }
+
+    let target_session = match explicit_session {
         Some(id) => Some(id),
         None => state
             .adapter()
@@ -714,6 +842,30 @@ async fn control_open_handler(
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ControlFollowBody {
+    pub paused: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ControlFollowResponse {
+    pub ok: bool,
+    pub follow_paused: bool,
+}
+
+async fn control_follow_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<ControlFollowBody>,
+) -> Result<Json<ControlFollowResponse>, StatusCode> {
+    check_bearer_auth(&state, &headers)?;
+    state.set_follow_paused(body.paused);
+    Ok(Json(ControlFollowResponse {
+        ok: true,
+        follow_paused: state.follow_paused.load(Ordering::Relaxed),
+    }))
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HookNotifyBody {
     pub conversation_id: Option<String>,
@@ -733,11 +885,15 @@ async fn control_hook_notify_handler(
     Json(body): Json<HookNotifyBody>,
 ) -> Result<Json<HookNotifyResponse>, StatusCode> {
     check_bearer_auth(&state, &headers)?;
-    let follow = state.config.read().await.follow_active_session;
+    let has_active_session = state.active_session_id.read().await.is_some();
+    let follow_enabled = state.config.read().await.follow_active_session;
+    let follow_paused = state.follow_paused.load(Ordering::Relaxed);
     let mut switched = false;
 
-    if follow {
-        if let Some(conv_id) = body.conversation_id.filter(|s| !s.trim().is_empty()) {
+    if let Some(conv_id) = body.conversation_id.filter(|s| !s.trim().is_empty()) {
+        // Only auto-switch when no session is loaded yet (first interaction on an empty reader)
+        // or when the user explicitly unpaused AUTO follow.
+        if !has_active_session || (follow_enabled && !follow_paused) {
             // Prefer transcript_full.jsonl next to transcript.jsonl if Antigravity sent compact path.
             let resolved_path = body.transcript_path.map(|p| {
                 if p.file_name().and_then(|n| n.to_str()) == Some("transcript.jsonl") {
@@ -750,6 +906,12 @@ async fn control_hook_notify_handler(
             });
             state.watch_session(conv_id, resolved_path, true).await;
             switched = true;
+        } else {
+            // Keep the current session and its transcript watcher intact;
+            // only notify connected clients to refresh the session dropdown list.
+            let _ = state.events.send(WsEvent::SessionsUpdated {
+                latest_session_id: Some(conv_id),
+            });
         }
     }
 
@@ -801,9 +963,21 @@ async fn control_push_handler(
         .save_pushed_doc(&session_id, body.title, &body.markdown)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    // Ensure the active session is selected so connected windows see the push.
-    if state.active_session_id.read().await.as_deref() != Some(session_id.as_str()) {
+    // Do not steal focus from another active session while follow is paused;
+    // only switch if no session is active yet or AUTO follow is explicitly enabled.
+    let current_active = state.active_session_id.read().await.clone();
+    let follow_enabled = state.config.read().await.follow_active_session;
+    let follow_paused = state.follow_paused.load(Ordering::Relaxed);
+    if current_active.is_none()
+        || (current_active.as_deref() != Some(session_id.as_str())
+            && follow_enabled
+            && !follow_paused)
+    {
         state.watch_session(session_id.clone(), None, true).await;
+    } else if current_active.as_deref() != Some(session_id.as_str()) {
+        let _ = state.events.send(WsEvent::SessionsUpdated {
+            latest_session_id: Some(session_id.clone()),
+        });
     }
 
     let _ = state.events.send(WsEvent::PushedDoc {
@@ -939,6 +1113,37 @@ mod tests {
             .unwrap();
         assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
 
+        // TTS status requires bearer auth and exposes all 8 built-in Pocket TTS voices
+        let unauth_tts = client
+            .get(format!("{base}/api/tts/status"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(unauth_tts.status(), StatusCode::UNAUTHORIZED);
+
+        let tts_status: TtsStatusResponse = client
+            .get(format!("{base}/api/tts/status"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(tts_status.engine, "pocket-tts");
+        assert_eq!(tts_status.sample_rate, SAMPLE_RATE_HZ);
+        assert!(tts_status.voices.len() >= 5);
+
+        // Empty TTS synthesis returns 400 Bad Request
+        let empty_tts = client
+            .post(format!("{base}/api/tts/stream"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({ "text": "   " }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(empty_tts.status(), StatusCode::BAD_REQUEST);
+
         // Bootstrap returns latest interaction + full TOC (2 entries)
         let boot: SessionBootstrap = client
             .get(format!("{base}/api/sessions/sess-alpha/bootstrap"))
@@ -1006,6 +1211,222 @@ mod tests {
             }
             other => panic!("expected PushedDoc event, got {:?}", other),
         }
+
+        server_task.abort();
+    }
+
+    #[tokio::test]
+    async fn multi_terminal_hooks_and_pushes_never_steal_focus_once_session_loaded() {
+        let dir = tempdir().unwrap();
+        let data_dir = dir.path().join("antigravity-cli");
+
+        for sid in ["sess-one", "sess-two", "sess-three", "sess-four"] {
+            let logs_dir = data_dir
+                .join("brain")
+                .join(sid)
+                .join(".system_generated")
+                .join("logs");
+            fs::create_dir_all(&logs_dir).unwrap();
+            let sample = format!(
+                r###"{{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-18T01:00:00Z","content":"Prompt for {sid}"}}
+{{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-18T01:00:05Z","content":"## {sid}\n\nBody."}}
+"###
+            );
+            fs::write(logs_dir.join("transcript_full.jsonl"), sample).unwrap();
+        }
+
+        let mut cfg = RdownConfig::default();
+        cfg.antigravity_data_dir = data_dir.to_string_lossy().to_string();
+        let cfg_path = dir.path().join("config.toml");
+        let store = SidecarStore::new(dir.path().join("store"));
+        let token = "pin-test-token".to_string();
+
+        let state = AppState::new_with_options(token.clone(), cfg, cfg_path, store, false);
+        let router = build_router(state);
+        let (listener, addr) = bind_loopback(0).await.unwrap();
+        let server_task = tokio::spawn(async move {
+            axum::serve(listener, router).await.unwrap();
+        });
+
+        let base = format!("http://127.0.0.1:{}", addr.port());
+        let client = reqwest::Client::new();
+        let ws_url = format!("ws://127.0.0.1:{}/ws?token={token}", addr.port());
+        let (mut ws_stream, _) = connect_async(&ws_url).await.unwrap();
+
+        // 0. Daemon starts pinned by default so background terminals cannot steal focus.
+        let initial_health: HealthResponse = client
+            .get(format!("{base}/api/health"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(initial_health.follow_paused);
+        assert!(initial_health.active_session_id.is_none());
+
+        // 1. When no session is active yet, the very first hook attaches automatically.
+        let first_hook: serde_json::Value = client
+            .post(format!("{base}/api/control/hook-notify"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({
+                "conversationId": "sess-one",
+                "hookEventName": "SessionStart"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(first_hook["switched"], true);
+
+        let msg1 = tokio::time::timeout(Duration::from_secs(3), ws_stream.next())
+            .await
+            .expect("timed out waiting for initial SessionSwitched")
+            .unwrap()
+            .unwrap();
+        let ev1: WsEvent = serde_json::from_str(&msg1.into_text().unwrap()).unwrap();
+        assert!(matches!(ev1, WsEvent::SessionSwitched { session_id } if session_id == "sess-one"));
+
+        // 2. Once a session is active, hooks from other terminals do NOT steal focus.
+        let hook2: serde_json::Value = client
+            .post(format!("{base}/api/control/hook-notify"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({
+                "conversationId": "sess-two",
+                "hookEventName": "PostInvocation"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(hook2["switched"], false);
+
+        let msg2 = tokio::time::timeout(Duration::from_secs(3), ws_stream.next())
+            .await
+            .expect("timed out waiting for SessionsUpdated")
+            .unwrap()
+            .unwrap();
+        let ev2: WsEvent = serde_json::from_str(&msg2.into_text().unwrap()).unwrap();
+        assert!(matches!(
+            ev2,
+            WsEvent::SessionsUpdated { latest_session_id } if latest_session_id.as_deref() == Some("sess-two")
+        ));
+
+        // 3. Switching manually in the UI to sess-two keeps focus locked on sess-two.
+        let manual_boot = client
+            .get(format!("{base}/api/sessions/sess-two/bootstrap?manual=true"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(manual_boot.status(), StatusCode::OK);
+
+        // Another terminal firing hook-notify AND another pushing a doc must NOT steal focus.
+        let hook3: serde_json::Value = client
+            .post(format!("{base}/api/control/hook-notify"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({
+                "conversationId": "sess-three",
+                "hookEventName": "SessionStart"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(hook3["switched"], false);
+
+        let push_other = client
+            .post(format!("{base}/api/control/push"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({
+                "session_id": "sess-four",
+                "title": "Other terminal note",
+                "markdown": "## From terminal 4"
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(push_other.status(), StatusCode::OK);
+
+        let health_still_two: HealthResponse = client
+            .get(format!("{base}/api/health"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(health_still_two.follow_paused);
+        assert_eq!(health_still_two.active_session_id.as_deref(), Some("sess-two"));
+
+        // 4. Explicitly enabling AUTO follow via /api/control/follow allows hook switching,
+        // and manually selecting a session again immediately re-pins it.
+        let resume_resp: serde_json::Value = client
+            .post(format!("{base}/api/control/follow"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({ "paused": false }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(resume_resp["follow_paused"], false);
+
+        let hook4: serde_json::Value = client
+            .post(format!("{base}/api/control/hook-notify"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({
+                "conversationId": "sess-three",
+                "hookEventName": "PostInvocation"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(hook4["switched"], true);
+
+        let manual_back = client
+            .get(format!("{base}/api/sessions/sess-one/bootstrap?manual=true"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(manual_back.status(), StatusCode::OK);
+
+        let hook5: serde_json::Value = client
+            .post(format!("{base}/api/control/hook-notify"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({
+                "conversationId": "sess-four",
+                "hookEventName": "Stop"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(hook5["switched"], false);
+
+        let final_health: HealthResponse = client
+            .get(format!("{base}/api/health"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(final_health.follow_paused);
+        assert_eq!(final_health.active_session_id.as_deref(), Some("sess-one"));
 
         server_task.abort();
     }

@@ -114,6 +114,12 @@ pub enum WsEvent {
     SessionSwitched {
         session_id: String,
     },
+    SessionsUpdated {
+        latest_session_id: Option<String>,
+    },
+    FollowStateChanged {
+        paused: bool,
+    },
     TocUpdated {
         session_id: String,
         toc: Vec<TocEntry>,
@@ -169,6 +175,8 @@ pub struct HealthResponse {
     pub version: String,
     pub connected_clients: usize,
     pub active_session_id: Option<String>,
+    #[serde(default)]
+    pub follow_paused: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

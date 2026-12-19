@@ -69,10 +69,25 @@ enum Commands {
         #[command(subcommand)]
         action: PluginCommands,
     },
+    /// Manage offline SHA-256 verified Pocket TTS local model weights & voices
+    Tts {
+        #[command(subcommand)]
+        action: TtsCommands,
+    },
     /// Print daemon health, active session, and linked SKILL.md status
     Status,
     /// Stop the running background daemon cleanly
     Stop,
+}
+
+#[derive(Subcommand, Debug)]
+enum TtsCommands {
+    /// Explicitly download & SHA-256 verify pinned Pocket TTS weights + 8 built-in voices
+    Install,
+    /// Verify SHA-256 integrity of installed local Pocket TTS weights & voices
+    Verify,
+    /// Show local Pocket TTS model directory, status, and available voices
+    Status,
 }
 
 #[derive(Subcommand, Debug)]
@@ -119,6 +134,7 @@ async fn main() {
         }
         Commands::Mcp => mcp::run_stdio_server(mcp::McpOptions::default()).await,
         Commands::Plugin { action } => cmd_plugin(action),
+        Commands::Tts { action } => cmd_tts(action).await,
         Commands::Status => cmd_status().await,
         Commands::Stop => cmd_stop().await,
     };
@@ -315,6 +331,11 @@ async fn cmd_push(
 /// Fast non-blocking Antigravity lifecycle hook handler.
 /// Always emits `{}` on stdout and exits `0` so it never blocks the agent loop.
 async fn cmd_hook_notify() {
+    if std::env::var_os("RDOWN_SUPPRESS_HOOKS").is_some() {
+        println!("{{}}");
+        return;
+    }
+
     let mut raw = String::new();
     let _ = std::io::stdin().read_to_string(&mut raw);
 
@@ -445,6 +466,60 @@ fn cmd_plugin(action: PluginCommands) -> Result<(), String> {
         }
         PluginCommands::Status => {
             plugin::print_plugin_status(&dir);
+            Ok(())
+        }
+    }
+}
+
+async fn cmd_tts(action: TtsCommands) -> Result<(), String> {
+    let cfg = RdownConfig::load_default().unwrap_or_default();
+    let model_dir = cfg.resolved_tts_model_dir();
+
+    match action {
+        TtsCommands::Install => {
+            println!("Installing SHA-256 verified Pocket TTS assets into {}", model_dir.display());
+            println!("Pinned commit: {}", rdown_core::tts::POCKET_TTS_PINNED_REV);
+            rdown_core::tts::install_verified_assets(&model_dir, |msg| println!("  {msg}")).await?;
+            println!("\nAll Pocket TTS weights and 8 built-in voices verified and installed locally.");
+            println!("rdown will now synthesize speech 100% offline in pure Rust.");
+            Ok(())
+        }
+        TtsCommands::Verify => {
+            println!("Verifying local Pocket TTS assets in {}...", model_dir.display());
+            let mut failed = 0usize;
+            for (asset, res) in rdown_core::tts::verify_all_assets(&model_dir) {
+                match res {
+                    Ok(_) => println!("  ✓ {} (SHA-256 ok)", asset.rel_path),
+                    Err(err) => {
+                        eprintln!("  ✗ {}: {err}", asset.rel_path);
+                        failed += 1;
+                    }
+                }
+            }
+            if failed > 0 {
+                Err(format!("{failed} Pocket TTS asset(s) failed verification"))
+            } else {
+                println!("All 10 Pocket TTS assets passed SHA-256 verification.");
+                Ok(())
+            }
+        }
+        TtsCommands::Status => {
+            let installed = rdown_core::tts::core_assets_present(&model_dir);
+            println!("engine:            pocket-tts (pure Rust / Candle, offline-only)");
+            println!("model_dir:         {}", model_dir.display());
+            println!("pinned_revision:   {}", rdown_core::tts::POCKET_TTS_PINNED_REV);
+            println!("auto_download:     disabled (explicit `rdown tts install` required)");
+            println!("core_installed:    {}", if installed { "yes" } else { "no" });
+            println!("default_voice:     {}", cfg.tts_voice);
+            println!("default_speed:     {:.2}x", cfg.tts_speed);
+            println!("built_in_voices:");
+            for v in rdown_core::tts::builtin_voices() {
+                let marker = if v.id == cfg.tts_voice { "*" } else { " " };
+                println!("  {marker} {:<8} ({:<6}) — {}", v.id, v.gender, v.description);
+            }
+            if !installed {
+                println!("\nRun `rdown tts install` to download and SHA-256 verify local weights.");
+            }
             Ok(())
         }
     }

@@ -1,8 +1,10 @@
-import type { ConfigResponse, RdownConfig } from "../api";
+import type { ConfigResponse, RdownConfig, TtsVoice } from "../api";
+import { FALLBACK_VOICES } from "../tts_player";
 
 export interface SettingsDrawerProps {
   open: boolean;
   configResp: ConfigResponse | null;
+  ttsVoices: TtsVoice[];
   saving: boolean;
   saveError: string | null;
   onClose: () => void;
@@ -154,7 +156,45 @@ export function renderSettingsDrawer(
   });
   form.appendChild(themeGroup);
 
-  // 4. Behavior Toggles
+  // 4. Built-in Read Aloud (Pocket TTS)
+  const voices = props.ttsVoices.length > 0 ? props.ttsVoices : FALLBACK_VOICES;
+  const ttsGroup = document.createElement("div");
+  ttsGroup.className = "field-group";
+  const voiceOptionsHtml = voices
+    .map(
+      (v) =>
+        `<option value="${escapeAttr(v.id)}" ${
+          v.id === cfg.tts_voice ? "selected" : ""
+        }>${escapeHtml(v.name)} (${escapeHtml(v.gender)}) — ${escapeHtml(v.description)}</option>`
+    )
+    .join("");
+  const currentSpeed =
+    typeof cfg.tts_speed === "number" && Number.isFinite(cfg.tts_speed)
+      ? cfg.tts_speed
+      : 1.0;
+  ttsGroup.innerHTML = `
+    <div class="field-label-row">
+      <label class="field-label" for="cfg-tts-voice">Read Aloud Voice (Pocket TTS · Local)</label>
+      <span class="skill-status is-default">${voices.length} built-in voices</span>
+    </div>
+    <select id="cfg-tts-voice" class="field-select">
+      ${voiceOptionsHtml}
+    </select>
+    <div class="tts-settings-speed-row">
+      <label class="field-label" for="cfg-tts-speed">Default Speed: <strong id="cfg-tts-speed-val" class="mono">${currentSpeed.toFixed(2).replace(/\.00$/, ".0")}×</strong></label>
+      <input id="cfg-tts-speed" type="range" class="tts-speed-slider" min="0.5" max="2.0" step="0.05" value="${currentSpeed}" />
+    </div>
+    <p class="field-help">100% local Rust synthesis via Pocket TTS (never uses browser/Edge TTS, no auto-downloads). Run <code>rdown tts install</code> once in your terminal to install SHA-256 verified weights.</p>
+  `;
+  const speedSlider = ttsGroup.querySelector<HTMLInputElement>("#cfg-tts-speed")!;
+  const speedLabel = ttsGroup.querySelector<HTMLElement>("#cfg-tts-speed-val")!;
+  speedSlider.addEventListener("input", () => {
+    const val = parseFloat(speedSlider.value);
+    speedLabel.textContent = `${val.toFixed(2).replace(/\.00$/, ".0")}×`;
+  });
+  form.appendChild(ttsGroup);
+
+  // 5. Behavior Toggles
   const togglesGroup = document.createElement("div");
   togglesGroup.className = "field-group toggle-list";
   togglesGroup.innerHTML = `
@@ -175,8 +215,15 @@ export function renderSettingsDrawer(
     <label class="toggle-row">
       <input id="cfg-follow-active" type="checkbox" ${cfg.follow_active_session ? "checked" : ""} />
       <span>
-        <strong>Follow active Antigravity session</strong>
-        <small>Auto-switch reader when Antigravity hooks fire</small>
+        <strong>Allow auto-follow toggle (AUTO / PINNED)</strong>
+        <small>Starts pinned to the default latest session so background terminals never steal focus; click PINNED in the topbar to enable live auto-follow</small>
+      </span>
+    </label>
+    <label class="toggle-row">
+      <input id="cfg-tts-skip-code" type="checkbox" ${cfg.tts_skip_code_blocks ? "checked" : ""} />
+      <span>
+        <strong>Skip fenced code blocks when reading aloud</strong>
+        <small>Reads prose, headings, lists, and callouts without reciting raw code</small>
       </span>
     </label>
   `;
@@ -219,6 +266,13 @@ export function renderSettingsDrawer(
     )!.checked;
     const followActive =
       form.querySelector<HTMLInputElement>("#cfg-follow-active")!.checked;
+    const ttsVoice =
+      form.querySelector<HTMLSelectElement>("#cfg-tts-voice")!.value;
+    const ttsSpeed = parseFloat(
+      form.querySelector<HTMLInputElement>("#cfg-tts-speed")!.value
+    );
+    const ttsSkipCode =
+      form.querySelector<HTMLInputElement>("#cfg-tts-skip-code")!.checked;
 
     props.onSave({
       ...cfg,
@@ -228,6 +282,9 @@ export function renderSettingsDrawer(
       show_prompts_by_default: showPrompts,
       collapse_progress_notes: collapseProgress,
       follow_active_session: followActive,
+      tts_voice: ttsVoice,
+      tts_speed: Number.isFinite(ttsSpeed) ? ttsSpeed : 1.0,
+      tts_skip_code_blocks: ttsSkipCode,
     });
   });
 

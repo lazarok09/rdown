@@ -1,19 +1,18 @@
 .PHONY: ui build test install plugin clean
 
 ui:
-	cd ui && bun install --frozen-lockfile || bun install
+	cd ui && bun install --frozen-lockfile --ignore-scripts
 	cd ui && bun run build
 
 build: ui
-	cargo build --release
+	cargo build --release --locked
 
 test: ui
-	cargo test
+	cargo test --locked
 
 install: build
 	mkdir -p "$(HOME)/.local/bin"
-	cp target/release/rdown "$(HOME)/.local/bin/rdown"
-	chmod +x "$(HOME)/.local/bin/rdown"
+	install -m 755 target/release/rdown "$(HOME)/.local/bin/rdown"
 	@echo "Installed rdown to $(HOME)/.local/bin/rdown"
 
 plugin:

@@ -18,25 +18,31 @@ repository = "https://github.com/lazarok09/rdown"
 description = "Live Rust Markdown companion for AI coding agents"
 
 [workspace.dependencies]
-async-trait = "0.1"
-axum = { version = "0.8", features = ["ws", "json"] }
-chrono = { version = "0.4", features = ["serde"] }
-clap = { version = "4.5", features = ["derive"] }
-dirs = "5.0"
-futures-util = "0.3"
-mime_guess = "2.0"
-notify = "6.1"
-notify-debouncer-mini = "0.4"
-rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-rust-embed = "8.5"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-thiserror = "2.0"
-tokio = { version = "1.43", features = ["full"] }
-tokio-util = { version = "0.7", features = ["rt"] }
-toml = "0.8"
-tower-http = { version = "0.6", features = ["cors", "trace"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-uuid = { version = "1.11", features = ["v4", "serde"] }
+async-trait = "=0.1.92"
+axum = { version = "=0.8.9", features = ["ws", "json"] }
+chrono = { version = "=0.4.46", features = ["serde"] }
+clap = { version = "=4.6.10", features = ["derive"] }
+dirs = "=5.0.1"
+futures-util = "=0.3.34"
+mime_guess = "=2.0.5"
+notify = "=6.1.1"
+notify-debouncer-mini = "=0.4.1"
+pocket-tts = "=0.6.2"
+rand = "=0.8.8"
+reqwest = { version = "=0.12.28", default-features = false, features = ["json", "rustls-tls", "stream"] }
+rust-embed = "=8.14.0"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.10.9"
+thiserror = "=2.0.21"
+tokio = { version = "=1.54.2", features = ["full"] }
+tokio-util = { version = "=0.7.20", features = ["rt"] }
+toml = "=0.8.23"
+tower-http = { version = "=0.6.11", features = ["cors", "trace"] }
+tracing = "=0.1.45"
+tracing-subscriber = { version = "=0.3.24", features = ["env-filter"] }
+uuid = { version = "=1.29.3", features = ["v4", "serde"] }
+
+[patch.crates-io]
+# Neutralize intel-mkl-src's build.rs OCI download from ghcr.io; rdown uses pure-Rust gemm.
+intel-mkl-src = { path = "crates/vendor-stubs/intel-mkl-src" }

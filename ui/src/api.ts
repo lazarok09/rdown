@@ -68,6 +68,35 @@ export interface RdownConfig {
   window_mode: string;
   theme: "obsidian" | "pitch" | string;
   antigravity_data_dir: string;
+  tts_voice: string;
+  tts_speed: number;
+  tts_skip_code_blocks: boolean;
+  tts_model_dir: string;
+}
+
+export interface TtsVoice {
+  id: string;
+  name: string;
+  gender: string;
+  description: string;
+}
+
+export type TtsEngineState =
+  | "not_installed"
+  | "idle"
+  | "loading"
+  | "ready"
+  | "error";
+
+export interface TtsStatusResponse {
+  engine: string;
+  state: TtsEngineState;
+  message?: string | null;
+  sample_rate: number;
+  active_voice: string;
+  model_dir: string;
+  assets_installed: boolean;
+  voices: TtsVoice[];
 }
 
 export type SkillPathStatus =
@@ -83,6 +112,8 @@ export interface ConfigResponse {
 
 export type WsEvent =
   | { type: "session_switched"; session_id: string }
+  | { type: "sessions_updated"; latest_session_id?: string | null }
+  | { type: "follow_state_changed"; paused: boolean }
   | { type: "toc_updated"; session_id: string; toc: TocEntry[] }
   | { type: "interaction_updated"; session_id: string; interaction: Interaction }
   | { type: "pushed_doc"; session_id: string; section: Section }
@@ -173,10 +204,20 @@ export class ApiClient {
     return this.request<SessionSummary[]>("/api/sessions");
   }
 
-  public getBootstrap(sessionId: string): Promise<SessionBootstrap> {
+  public getBootstrap(sessionId: string, manual = false): Promise<SessionBootstrap> {
+    const qs = manual ? "?manual=true" : "";
     return this.request<SessionBootstrap>(
-      `/api/sessions/${encodeURIComponent(sessionId)}/bootstrap`
+      `/api/sessions/${encodeURIComponent(sessionId)}/bootstrap${qs}`
     );
+  }
+
+  public setFollowPaused(
+    paused: boolean
+  ): Promise<{ ok: boolean; follow_paused: boolean }> {
+    return this.request("/api/control/follow", {
+      method: "POST",
+      body: JSON.stringify({ paused }),
+    });
   }
 
   public getInteractions(
@@ -237,6 +278,36 @@ export class ApiClient {
       method: "PUT",
       body: JSON.stringify(config),
     });
+  }
+
+  public getTtsStatus(): Promise<TtsStatusResponse> {
+    return this.request<TtsStatusResponse>("/api/tts/status");
+  }
+
+  public async streamTts(
+    payload: {
+      text: string;
+      voice?: string;
+      normalize_markdown?: boolean;
+      skip_code_blocks?: boolean;
+    },
+    signal?: AbortSignal
+  ): Promise<Response> {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    if (this.token) {
+      headers.set("Authorization", `Bearer ${this.token}`);
+    }
+    const resp = await fetch("/api/tts/stream", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      throw new Error(text || `TTS HTTP ${resp.status}`);
+    }
+    return resp;
   }
 
   public connectWs(

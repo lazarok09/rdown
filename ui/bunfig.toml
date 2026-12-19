@@ -1,0 +1,12 @@
+# Supply-chain hardening for Bun:
+# - Never auto-install missing packages on the side
+# - Always require exact versions matching bun.lock
+# - Never execute third-party package lifecycle scripts by default
+[install]
+auto = "disable"
+exact = true
+frozenLockfile = true
+optional = true
+dev = true
+peer = true
+production = false

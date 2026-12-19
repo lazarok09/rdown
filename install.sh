@@ -61,24 +61,29 @@ trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
 echo "Downloading rdown (${TARGET}) from ${BASE_URL}/${ARCHIVE}..."
 curl -fL --progress-bar "${BASE_URL}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}"
 
-# Verify SHA256 checksum if SHA256SUMS.txt is published with the release
-if curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" 2>/dev/null; then
-  EXPECTED="$(grep " ${ARCHIVE}\$" "${TMP_DIR}/SHA256SUMS.txt" | awk '{print $1}' | head -n 1 || true)"
-  if [ -n "$EXPECTED" ]; then
-    if command -v sha256sum >/dev/null 2>&1; then
-      ACTUAL="$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')"
-    elif command -v shasum >/dev/null 2>&1; then
-      ACTUAL="$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')"
-    else
-      ACTUAL=""
-    fi
-    if [ -n "$ACTUAL" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
-      echo "Checksum mismatch! expected=${EXPECTED} actual=${ACTUAL}" >&2
-      exit 1
-    fi
-    echo "Verified SHA256 checksum."
-  fi
+# Require and verify SHA256SUMS.txt (fail closed on missing or mismatched checksum)
+curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" || {
+  echo "rdown installer error: failed to fetch SHA256SUMS.txt; refusing unverified install." >&2
+  exit 1
+}
+EXPECTED="$(grep " ${ARCHIVE}\$" "${TMP_DIR}/SHA256SUMS.txt" | awk '{print $1}' | head -n 1 || true)"
+if [ -z "$EXPECTED" ]; then
+  echo "rdown installer error: no checksum entry found for ${ARCHIVE} in SHA256SUMS.txt." >&2
+  exit 1
 fi
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')"
+else
+  echo "rdown installer error: neither sha256sum nor shasum found; refusing unverified install." >&2
+  exit 1
+fi
+if [ "$ACTUAL" != "$EXPECTED" ]; then
+  echo "Checksum mismatch! expected=${EXPECTED} actual=${ACTUAL}" >&2
+  exit 1
+fi
+echo "Verified SHA256 checksum."
 
 tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "${TMP_DIR}"
 mkdir -p "$INSTALL_DIR"

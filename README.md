@@ -17,7 +17,7 @@ Turn long terminal AI outputs into clean, readable notes — prompts hidden by d
 
 <br />
 
-<img src="./mockups/v3_swiss_precision.jpg" alt="rdown split-screen beside WSL2 terminal" width="100%" />
+<img src="./assets/rdown_live_screenshot.png" alt="Real live screenshot of rdown running — Obsidian dark living-doc reader, sticky TOC, Refined toggle, and syntax highlighting" width="100%" />
 
 <sub><em>Antigravity terminal on the left · <code>rdown</code> living-doc reader on the right. Try the interactive preview at <a href="https://lazarok09.github.io/rdown/">lazarok09.github.io/rdown</a>.</em></sub>
 
@@ -25,25 +25,25 @@ Turn long terminal AI outputs into clean, readable notes — prompts hidden by d
 
 ---
 
-## UI Showcase
+## Split-Screen Workflow Concepts
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <a href="./mockups/v3_swiss_precision.jpg">
-        <img src="./mockups/v3_swiss_precision.jpg" alt="Swiss Precision UI" width="100%" />
+        <img src="./mockups/v3_swiss_precision.jpg" alt="Swiss Precision split-screen concept" width="100%" />
       </a>
       <br /><br />
-      <strong>Swiss Precision Chrome + Inline Refine</strong><br />
-      Expand <code>✦ Refine</code> inline above any section without covering the text you're reading. Rewrite with your linked <code>SKILL.md</code> and flip between <strong>Original</strong> and <strong>Refined</strong>.
+      <strong>WSL2 Split-Screen + Inline Refine</strong><br />
+      Snap <code>rdown</code> beside Windows Terminal (<code>Win + →</code>). Expand <code>✦ Refine</code> inline above any section without covering the prose you're reading.
     </td>
     <td width="50%" valign="top">
       <a href="./mockups/v1_obsidian_editorial.jpg">
-        <img src="./mockups/v1_obsidian_editorial.jpg" alt="Obsidian Editorial UI" width="100%" />
+        <img src="./mockups/v1_obsidian_editorial.jpg" alt="Obsidian Editorial split-screen concept" width="100%" />
       </a>
       <br /><br />
-      <strong>Obsidian Editorial Canvas (Dark-Only)</strong><br />
-      Prompts hidden by default, <code>72ch</code> reading width, syntax-highlighted code with Copy buttons, Mermaid diagrams, and collapsible progress notes.
+      <strong>Obsidian Editorial Reading Canvas</strong><br />
+      Prompts hidden by default, <code>72ch</code> reading width, amber editorial callouts, syntax-highlighted code with Copy buttons, and lazy Mermaid diagrams.
     </td>
   </tr>
 </table>
@@ -56,6 +56,7 @@ Turn long terminal AI outputs into clean, readable notes — prompts hidden by d
 - **Latest turn first + `+1` upward loading** — Opens on the latest response. Press `[` (or click **↑ Load previous interaction**) to load one earlier turn at a time without losing your scroll position.
 - **Sticky top-right TOC** — Every turn and `##` / `###` heading stays indexed. Click an earlier turn to load and jump straight to it.
 - **Per-section `✦ Refine`** — 1-click background rewrite using your own `SKILL.md` (with **Original | Refined** toggle), or **Send to Session** to keep talking in your live Antigravity session.
+- **Built-in offline Read Aloud (Pocket TTS)** — Pure-Rust local neural speech synthesis with **8 built-in voices** (`alba`, `marius`, `javert`, `jean`, `fantine`, `cosette`, `eponine`, `azelma`). Click the top-right audio icon (or press `r`) to read visible turns top-to-bottom, or hover over any highlighted text selection to read only that passage. No cloud TTS and no silent auto-downloads.
 - **Zero extra output cost** — Reads local Antigravity transcripts straight from disk in real time.
 
 ---
@@ -72,11 +73,14 @@ curl -fsSL https://raw.githubusercontent.com/lazarok09/rdown/main/install.sh | s
 # Activate Antigravity hooks, MCP server & bundled readability skill
 rdown plugin install
 
+# Optional: install SHA-256 verified local Pocket TTS weights + 8 voices (offline after setup)
+rdown tts install
+
 # Launch beside your terminal
 rdown open
 ```
 
-*(Each GitHub Release also publishes `SHA256SUMS.txt` and a Homebrew formula `rdown.rb` for `linux-x86_64`, `linux-aarch64`, `macos-arm64`, and `macos-x86_64`.)*
+*(The installer requires and verifies `SHA256SUMS.txt` before extracting. Each GitHub Release also publishes a Homebrew formula `rdown.rb` for `linux-x86_64`, `linux-aarch64`, `macos-arm64`, and `macos-x86_64`.)*
 
 ---
 
@@ -84,9 +88,10 @@ rdown open
 
 #### Prerequisites
 - **Antigravity CLI (`agy`)** — required for live session tailing and `✦ Refine`
-- **Rust toolchain** (`rustup` / `cargo`, Rust 1.80+)
-- **Bun** (`bun`) — or **Node.js (`npm`)** to bundle the embedded web UI once
-- **No GTK / WebKit / `sudo apt install` packages needed** (builds as a single self-contained Rust binary)
+- **Rust toolchain** (`rustup` / `cargo`, Rust 1.85+; CI pinned to `1.92.0`)
+- **Bun** (`bun` `1.3.5`) — or **Node.js (`npm`)** to bundle the embedded web UI once
+- **Linux build tools** (`cc`/`gcc`, `perl`, `make`) — used to compile vendored OpenSSL automatically
+- **No GTK / WebKit / `libssl-dev` `sudo apt install` packages needed** — builds as a single self-contained binary with pinned lockfiles (`cargo --locked`, `bun install --frozen-lockfile --ignore-scripts`)
 
 #### 1. Clone, Build & Install
 
@@ -94,18 +99,18 @@ rdown open
 git clone https://github.com/lazarok09/rdown.git
 cd rdown
 
-make build     # builds embedded UI (ui/dist) + release binary
-make test      # optional: run Rust unit & integration tests
-make install   # copies binary to ~/.local/bin/rdown
+make build     # builds embedded UI (frozen, --ignore-scripts) + locked release binary
+make test      # optional: run Rust unit & integration tests (--locked)
+make install   # atomically installs binary to ~/.local/bin/rdown
 ```
 
 <details>
 <summary>Using <code>npm</code> instead of <code>bun</code>?</summary>
 
 ```bash
-cd ui && npm install && npm run build && cd ..
-cargo build --release
-mkdir -p ~/.local/bin && cp target/release/rdown ~/.local/bin/rdown
+cd ui && npm install --ignore-scripts && npm run build && cd ..
+cargo build --release --locked
+mkdir -p ~/.local/bin && install -m 755 target/release/rdown ~/.local/bin/rdown
 ```
 
 </details>
@@ -128,7 +133,17 @@ agy plugin list   # should show: rdown (enabled)
 
 *(For local plugin development against the git repo, `make plugin` symlinks instead.)*
 
-#### 3. Verify & Launch
+#### 3. Enable Offline Read Aloud *(Optional)*
+
+`rdown` never auto-downloads model weights in the background. To enable local Pocket TTS (8 built-in voices, pure Rust / Candle), run the explicit SHA-256 verified installer once:
+
+```bash
+rdown tts install   # downloads & SHA-256 verifies pinned weights + 8 voices (~240 MB total)
+rdown tts verify    # re-verify SHA-256 checksums of local files anytime
+rdown tts status    # check install status, model directory & available voices
+```
+
+#### 4. Verify & Launch
 
 ```bash
 rdown open        # starts daemon & opens chromeless window
@@ -136,7 +151,7 @@ rdown status      # checks daemon health, active session & linked SKILL.md
 ```
 
 **Platform Window Support:**
-- **WSL2 (Windows 11)**: Automatically launches a chromeless `msedge.exe --app` (or `chrome.exe --app`) window with its own profile — snap it beside Windows Terminal with `Win + →`.
+- **WSL2 (Windows 11)**: Automatically launches a chromeless `msedge.exe --app` (or `chrome.exe --app`) window with its own isolated profile (with Edge's native text-selection Mini Menu disabled so selection reading stays clean) — snap it beside Windows Terminal with `Win + →`.
 - **Linux / macOS**: Launches Chrome/Chromium/Edge/Brave in `--app` mode (falls back to `xdg-open` / `open`).
 - **Headless / SSH**: Run `rdown open --no-window` and open the printed localhost URL in any browser.
 
@@ -146,7 +161,7 @@ rdown status      # checks daemon health, active session & linked SKILL.md
 rdown stop
 rdown plugin uninstall
 rm -f ~/.local/bin/rdown
-# Optional: remove config & cached refinements
+# Optional: remove config, cached refinements & local TTS weights
 rm -rf ~/.config/rdown ~/.local/share/rdown
 ```
 
@@ -162,10 +177,17 @@ rdown open
 ### Push any Markdown file or piped output
 ```bash
 # Render a local Markdown file in the live reader
-rdown push PLAN.md --title "Implementation Plan"
+rdown push docs/PLAN.md --title "Implementation Plan"
 
 # Pipe command output straight into rdown
 git log -n 10 --stat | rdown push - --title "Recent Commits"
+```
+
+### Manage offline Read Aloud (Pocket TTS)
+```bash
+rdown tts install   # download & SHA-256 verify pinned weights + 8 built-in voices
+rdown tts verify    # verify SHA-256 integrity of installed local weights
+rdown tts status    # show local status and built-in voices
 ```
 
 ### Target a specific session or manage the daemon
@@ -184,8 +206,9 @@ rdown stop
 | `[` | Load previous interaction (`+1` turn) |
 | `p` | Show / hide user prompts |
 | `t` | Show / hide top-right TOC |
+| `r` | Read aloud visible turns (or selected text) / stop reading |
 | `Ctrl+↵` | Run `✦ Refine` from the inline drawer |
-| `Esc` | Close Refine drawer or Settings |
+| `Esc` | Stop reading aloud, or close Refine drawer / Settings |
 
 ---
 
@@ -204,6 +227,12 @@ follow_active_session = true
 
 theme = "obsidian"   # "obsidian" or "pitch" (OLED)
 window_mode = "auto" # "auto" | "edge" | "chrome" | "wry" | "browser" | "none"
+
+# Built-in offline Pocket TTS (run `rdown tts install` once; auto-download is disabled)
+tts_voice = "alba"          # "alba" | "marius" | "javert" | "jean" | "fantine" | "cosette" | "eponine" | "azelma"
+tts_speed = 1.0             # 0.5 ..= 2.0
+tts_skip_code_blocks = true
+tts_model_dir = ""          # empty = ~/.local/share/rdown/tts/pocket-tts
 ```
 
 ---

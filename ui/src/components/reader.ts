@@ -5,6 +5,8 @@ import {
   type RefineJobState,
 } from "./refine_popover";
 
+export type TurnEnterDirection = "forward" | "backward" | "fade";
+
 export interface ReaderProps {
   interactions: Interaction[];
   pushedDocs: Section[];
@@ -16,6 +18,10 @@ export interface ReaderProps {
   openRefineSectionId: string | null;
   refineDrafts: Map<string, string>;
   refineJobs: Map<string, RefineJobState>;
+  enteringTurns?: Map<string, TurnEnterDirection>;
+  highlightedTurnId?: string | null;
+  swappingSectionId?: string | null;
+  animateSessionEnter?: boolean;
   skillLabel: string;
   onLoadPrevious: () => void;
   onSetSectionView: (sectionId: string, view: SectionView) => void;
@@ -29,7 +35,9 @@ export function renderReader(container: HTMLElement, props: ReaderProps): void {
   container.innerHTML = "";
 
   const doc = document.createElement("div");
-  doc.className = "reader-column";
+  doc.className = props.animateSessionEnter
+    ? "reader-column is-session-entering"
+    : "reader-column";
 
   // 1. Upward chunk-loading bar (+1 interaction at a time)
   if (props.visibleStartIndex > 0) {
@@ -69,7 +77,15 @@ export function renderReader(container: HTMLElement, props: ReaderProps): void {
   // 3. Render loaded interactions (chronological order, anchored on latest)
   for (const interaction of props.interactions) {
     const article = document.createElement("article");
-    article.className = "interaction-block";
+    const enterDir = props.enteringTurns?.get(interaction.turn_id);
+    const isHighlighted = props.highlightedTurnId === interaction.turn_id;
+    article.className = [
+      "interaction-block",
+      enterDir ? `is-entering-${enterDir}` : "",
+      isHighlighted ? "is-turn-highlight" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     article.id = `turn-${interaction.index}`;
     article.dataset.turnId = interaction.turn_id;
 
@@ -270,7 +286,10 @@ function renderSectionCard(
 
   // Markdown body
   const body = document.createElement("div");
-  body.className = "section-body markdown-body";
+  body.className =
+    props.swappingSectionId === section.id
+      ? "section-body markdown-body is-view-swapping"
+      : "section-body markdown-body";
   body.dataset.sectionBody = section.id;
 
   const activeMarkdown = isStreamingRefine

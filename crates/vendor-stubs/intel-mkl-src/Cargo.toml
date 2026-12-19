@@ -1,0 +1,17 @@
+[package]
+name = "intel-mkl-src"
+version = "0.8.1"
+edition = "2021"
+license = "MIT"
+description = "Local offline no-op stub replacing intel-mkl-src to prevent build-time OCI downloads (rdown uses pure-Rust gemm)"
+
+[features]
+default = []
+mkl-static-lp64-iomp = []
+mkl-static-lp64-seq = []
+mkl-static-ilp64-iomp = []
+mkl-static-ilp64-seq = []
+mkl-dynamic-lp64-iomp = []
+mkl-dynamic-lp64-seq = []
+mkl-dynamic-ilp64-iomp = []
+mkl-dynamic-ilp64-seq = []

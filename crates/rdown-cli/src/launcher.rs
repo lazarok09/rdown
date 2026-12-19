@@ -125,14 +125,24 @@ fn launch_wsl_windows_app(url: &str, mode: &str) -> Result<bool, String> {
             .map(|base| format!("{base}\\rdown-window"))
             .unwrap_or_else(|| "C:\\Users\\Public\\rdown-window".to_string());
 
+        let is_edge = browser
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .contains("msedge");
+
+        if is_edge {
+            disable_wsl_edge_mini_menu(&profile_dir);
+        }
+
         let app_arg = format!("--app={url}");
         let profile_arg = format!("--user-data-dir={profile_dir}");
         let size_arg = "--window-size=960,1040";
+        let mut args: Vec<&str> = vec![&app_arg, &profile_arg, size_arg];
+        if is_edge {
+            args.push("--disable-features=msEdgeMiniMenu,msEdgeMiniMenuOnSelection");
+        }
 
-        spawn_detached(
-            &browser.to_string_lossy(),
-            &[&app_arg, &profile_arg, size_arg],
-        )?;
+        spawn_detached(&browser.to_string_lossy(), &args)?;
         return Ok(true);
     }
 
@@ -177,6 +187,52 @@ fn resolve_windows_local_appdata() -> Option<String> {
     } else {
         Some(val)
     }
+}
+
+/// Disables Microsoft Edge's native text-selection Mini Menu inside rdown's isolated
+/// `rdown-window` profile so it never collides with rdown's own Read Selection controls
+/// or opens `edge://settings/appearance#MiniMenu`.
+fn disable_wsl_edge_mini_menu(windows_profile_dir: &str) {
+    let Some(wsl_profile_dir) = windows_path_to_wsl(windows_profile_dir) else {
+        return;
+    };
+    let default_dir = wsl_profile_dir.join("Default");
+    if std::fs::create_dir_all(&default_dir).is_err() {
+        return;
+    }
+    let prefs_path = default_dir.join("Preferences");
+    let mut root: serde_json::Value = std::fs::read_to_string(&prefs_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+
+    if let Some(obj) = root.as_object_mut() {
+        let edge = obj
+            .entry("edge")
+            .or_insert_with(|| serde_json::json!({}));
+        if let Some(edge_obj) = edge.as_object_mut() {
+            let mini_menu = edge_obj
+                .entry("mini_menu")
+                .or_insert_with(|| serde_json::json!({}));
+            if let Some(mm_obj) = mini_menu.as_object_mut() {
+                mm_obj.insert("enabled".to_string(), serde_json::Value::Bool(false));
+            }
+        }
+    }
+
+    if let Ok(serialized) = serde_json::to_string(&root) {
+        let _ = std::fs::write(&prefs_path, serialized);
+    }
+}
+
+fn windows_path_to_wsl(win_path: &str) -> Option<PathBuf> {
+    let bytes = win_path.as_bytes();
+    if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        let drive = (bytes[0] as char).to_ascii_lowercase();
+        let rest = win_path[2..].trim_start_matches(['\\', '/']).replace('\\', "/");
+        return Some(PathBuf::from(format!("/mnt/{drive}/{rest}")));
+    }
+    None
 }
 
 #[cfg(target_os = "macos")]

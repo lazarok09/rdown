@@ -209,6 +209,8 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
@@ -356,6 +358,176 @@ body {
   flex-direction: column;
   gap: 14px;
   scroll-margin-top: 20px;
+}
+
+/* Turn & Section Transitions (GPU-composited, zero layout thrash) */
+.reader-column.is-session-entering {
+  animation: rdown-session-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reader-column.is-session-leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 110ms ease-out, transform 110ms ease-out;
+  pointer-events: none;
+}
+
+.interaction-block.is-leaving-forward {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 130ms cubic-bezier(0.4, 0, 1, 1),
+    transform 130ms cubic-bezier(0.4, 0, 1, 1);
+  pointer-events: none;
+}
+
+.interaction-block.is-entering-forward {
+  animation: rdown-turn-enter-forward 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interaction-block.is-entering-forward .turn-rule {
+  position: relative;
+  overflow: hidden;
+}
+
+.interaction-block.is-entering-forward .turn-rule::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent-primary),
+    transparent
+  );
+  animation: rdown-rule-sweep 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interaction-block.is-entering-forward .turn-tag {
+  animation: rdown-tag-flash 700ms ease-out both;
+}
+
+.interaction-block.is-entering-backward {
+  animation: rdown-turn-enter-backward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interaction-block.is-entering-fade {
+  animation: rdown-turn-enter-fade 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interaction-block.is-turn-highlight .section-card {
+  animation: rdown-turn-focus-ring 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interaction-block.is-turn-highlight .turn-tag {
+  animation: rdown-tag-flash 780ms ease-out both;
+}
+
+.section-body.is-view-swapping {
+  animation: rdown-view-swap 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rdown-session-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rdown-turn-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rdown-turn-enter-backward {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rdown-turn-enter-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rdown-rule-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes rdown-tag-flash {
+  0% {
+    color: var(--accent-primary);
+  }
+  100% {
+    color: var(--text-muted);
+  }
+}
+
+@keyframes rdown-turn-focus-ring {
+  0% {
+    border-color: rgba(34, 211, 238, 0.55);
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22), 0 8px 28px rgba(34, 211, 238, 0.08);
+  }
+  100% {
+    border-color: var(--border-subtle);
+    box-shadow: none;
+  }
+}
+
+@keyframes rdown-view-swap {
+  from {
+    opacity: 0.25;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-column.is-session-entering,
+  .interaction-block.is-entering-forward,
+  .interaction-block.is-entering-forward .turn-rule::after,
+  .interaction-block.is-entering-forward .turn-tag,
+  .interaction-block.is-entering-backward,
+  .interaction-block.is-entering-fade,
+  .interaction-block.is-turn-highlight .section-card,
+  .interaction-block.is-turn-highlight .turn-tag,
+  .section-body.is-view-swapping {
+    animation: none !important;
+  }
+  .reader-column.is-session-leaving,
+  .interaction-block.is-leaving-forward {
+    transition: none !important;
+  }
 }
 
 .turn-divider {
@@ -1421,4 +1593,102 @@ body {
   .toc-rail {
     display: none;
   }
+}
+
+/* ==========================================================================
+   Minimal Read Aloud Controls (Pocket TTS · Local)
+   ========================================================================== */
+
+.tts-pill {
+  padding: 0 8px;
+}
+
+.tts-pill.is-loading {
+  animation: tts-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes tts-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.tts-reading-active {
+  background: rgba(34, 211, 238, 0.1);
+  box-shadow: -3px 0 0 var(--accent-primary), 0 0 0 2px rgba(34, 211, 238, 0.06);
+  border-radius: 3px;
+  transition: background 160ms ease;
+}
+
+.selection-speaker {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(0, -50%) scale(0.92);
+  transition: opacity 100ms ease, transform 100ms ease;
+}
+
+.selection-speaker.is-visible {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate(0, -50%) scale(1);
+}
+
+.selection-speaker .instrument-pill {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.selection-speaker .instrument-pill:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.tts-toast {
+  position: fixed;
+  top: 56px;
+  right: 16px;
+  z-index: 70;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: var(--text-primary);
+  font-size: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.tts-toast.is-visible {
+  display: inline-flex;
+}
+
+.tts-toast-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+.tts-toast-close:hover {
+  color: var(--text-primary);
+}
+
+.tts-settings-speed-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tts-speed-slider {
+  width: 100%;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
 }

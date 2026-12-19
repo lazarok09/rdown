@@ -288,7 +288,8 @@ impl RefineEngine {
         };
 
         let _ = prompt;
-        cmd.stdin(Stdio::null())
+        cmd.env("RDOWN_SUPPRESS_HOOKS", "1")
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);

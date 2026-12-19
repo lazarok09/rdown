@@ -23,7 +23,7 @@ pub enum ConfigError {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct RdownConfig {
     /// Single manually configured SKILL.md path for 1-click Refine.
@@ -54,6 +54,19 @@ pub struct RdownConfig {
 
     /// Optional override for Antigravity data dir (default: ~/.gemini/antigravity-cli).
     pub antigravity_data_dir: String,
+
+    /// Built-in Pocket TTS voice ID ("alba", "marius", "javert", "jean", "fantine", "cosette", "eponine", "azelma").
+    pub tts_voice: String,
+
+    /// Read Aloud playback speed multiplier (0.5 ..= 2.0).
+    pub tts_speed: f32,
+
+    /// Skip fenced code blocks when reading Markdown sections aloud.
+    pub tts_skip_code_blocks: bool,
+
+    /// Optional local directory containing SHA-256 verified Pocket TTS weights.
+    /// Empty = ~/.local/share/rdown/tts/pocket-tts. Auto-download is never performed.
+    pub tts_model_dir: String,
 }
 
 impl Default for RdownConfig {
@@ -68,6 +81,10 @@ impl Default for RdownConfig {
             window_mode: "auto".to_string(),
             theme: "obsidian".to_string(),
             antigravity_data_dir: String::new(),
+            tts_voice: crate::tts::DEFAULT_VOICE_ID.to_string(),
+            tts_speed: 1.0,
+            tts_skip_code_blocks: true,
+            tts_model_dir: String::new(),
         }
     }
 }
@@ -149,6 +166,13 @@ impl RdownConfig {
         if !valid_modes.contains(&self.window_mode.as_str()) {
             self.window_mode = "auto".to_string();
         }
+        self.tts_model_dir = self.tts_model_dir.trim().to_string();
+        self.tts_voice = crate::tts::sanitize_voice_id(Some(&self.tts_voice));
+        if !self.tts_speed.is_finite() {
+            self.tts_speed = 1.0;
+        } else {
+            self.tts_speed = (self.tts_speed.clamp(0.5, 2.0) * 100.0).round() / 100.0;
+        }
     }
 
     pub fn resolved_antigravity_data_dir(&self) -> PathBuf {
@@ -159,6 +183,13 @@ impl RdownConfig {
             .unwrap_or_else(|| PathBuf::from("."))
             .join(".gemini")
             .join("antigravity-cli")
+    }
+
+    pub fn resolved_tts_model_dir(&self) -> PathBuf {
+        if !self.tts_model_dir.is_empty() {
+            return expand_tilde(&self.tts_model_dir);
+        }
+        crate::tts::default_model_dir()
     }
 
     pub fn validate_skill_path(&self) -> SkillPathStatus {
