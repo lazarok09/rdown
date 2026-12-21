@@ -1,4 +1,5 @@
 import type { SessionSummary, SkillPathStatus } from "../api";
+import type { TtsStatus } from "../tts_player";
 
 export interface TopbarProps {
   connected: boolean;
@@ -8,13 +9,14 @@ export interface TopbarProps {
   followPaused: boolean;
   showPrompts: boolean;
   showToc: boolean;
-  ttsStatus: "idle" | "loading" | "playing" | "error";
+  ttsStatus: TtsStatus;
   ttsError: string | null;
   skillStatus: SkillPathStatus;
   onSelectSession: (sessionId: string) => void;
   onToggleFollow: () => void;
   onTogglePrompts: () => void;
   onToggleToc: () => void;
+  onReadAloudMouseDown?: () => void;
   onReadAloud: () => void;
   onOpenSettings: () => void;
 }
@@ -131,29 +133,49 @@ export function renderTopbar(container: HTMLElement, props: TopbarProps): void {
   tocBtn.addEventListener("click", props.onToggleToc);
   right.appendChild(tocBtn);
 
-  // Read Aloud: single audio icon button top-right (same instrument-pill system)
+  // Read Aloud: precision status pill top-right (same instrument-pill system)
   const ttsBtn = document.createElement("button");
   ttsBtn.type = "button";
-  const ttsActive = props.ttsStatus === "loading" || props.ttsStatus === "playing";
+  const ttsPlaying = props.ttsStatus === "playing";
+  const ttsLoading = props.ttsStatus === "loading";
+  const ttsPaused = props.ttsStatus === "paused";
+  const ttsActive = ttsPlaying || ttsLoading || ttsPaused;
   ttsBtn.className = [
     "instrument-pill icon-pill tts-pill",
-    ttsActive ? "is-active" : "",
-    props.ttsStatus === "loading" ? "is-loading" : "",
+    ttsPlaying || ttsLoading ? "is-active" : "",
+    ttsPaused ? "is-amber" : "",
+    ttsLoading ? "is-loading" : "",
     props.ttsStatus === "error" ? "is-error" : "",
   ]
     .filter(Boolean)
     .join(" ");
-  ttsBtn.title = ttsActive
-    ? "Stop reading aloud (shortcut: r)"
+  ttsBtn.title = ttsPlaying
+    ? "Pause reading aloud (or read new selection) · shortcut: r"
+    : ttsLoading
+    ? "Buffering speech… click to pause · shortcut: r"
+    : ttsPaused
+    ? "Resume reading aloud from where you stopped (or read new selection) · shortcut: r"
     : props.ttsStatus === "error" && props.ttsError
     ? props.ttsError
-    : "Read aloud visible turns or selection (shortcut: r)";
-  ttsBtn.setAttribute("aria-label", ttsActive ? "Stop reading aloud" : "Read aloud");
+    : "Read aloud selected text or visible turns · shortcut: r";
+  ttsBtn.setAttribute(
+    "aria-label",
+    ttsPlaying
+      ? "Pause reading aloud"
+      : ttsPaused
+      ? "Resume reading aloud"
+      : "Read aloud"
+  );
   ttsBtn.setAttribute("aria-pressed", ttsActive ? "true" : "false");
-  ttsBtn.innerHTML = ttsActive
-    ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>`
+  ttsBtn.innerHTML = ttsPlaying
+    ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3" width="3.2" height="10" rx="1"/><rect x="9.3" y="3" width="3.2" height="10" rx="1"/></svg>`
+    : ttsPaused
+    ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.2 2.86a.75.75 0 0 1 .78.04l7.5 4.5a.75.75 0 0 1 0 1.28l-7.5 4.5A.75.75 0 0 1 3.85 12.5v-9a.75.75 0 0 1 .35-.64Z"/></svg>`
     : `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.56 2.22a.75.75 0 0 1 .44.68v10.2a.75.75 0 0 1-1.24.57L3.7 11H1.75A.75.75 0 0 1 1 10.25v-4.5A.75.75 0 0 1 1.75 5H3.7l3.06-2.67a.75.75 0 0 1 .8-.11Zm2.63 2.5a.75.75 0 0 1 1.06.03 4.75 4.75 0 0 1 0 6.5.75.75 0 1 1-1.09-1.03 3.25 3.25 0 0 0 0-4.44.75.75 0 0 1 .03-1.06Zm2.22-2.16a.75.75 0 0 1 1.06.04 7.75 7.75 0 0 1 0 10.8.75.75 0 1 1-1.1-1.02 6.25 6.25 0 0 0 0-8.76.75.75 0 0 1 .04-1.06Z"/></svg>`;
-  ttsBtn.addEventListener("mousedown", (ev) => ev.preventDefault());
+  ttsBtn.addEventListener("mousedown", (ev) => {
+    ev.preventDefault();
+    props.onReadAloudMouseDown?.();
+  });
   ttsBtn.addEventListener("click", props.onReadAloud);
   right.appendChild(ttsBtn);
 

@@ -1,13 +1,25 @@
 import type { ConfigResponse, RdownConfig, TtsVoice } from "../api";
-import { FALLBACK_VOICES } from "../tts_player";
+import {
+  FALLBACK_VOICES,
+  formatSpeedLabel,
+  TTS_MAX_SPEED,
+  TTS_MIN_SPEED,
+  TTS_SPEED_STEP,
+} from "../tts_player";
 
 export interface SettingsDrawerProps {
   open: boolean;
   configResp: ConfigResponse | null;
   ttsVoices: TtsVoice[];
+  defaultMinWidthPx: number;
+  availableWidthPx: number;
   saving: boolean;
   saveError: string | null;
   onClose: () => void;
+  onPreviewReaderMaxWidth: (widthPx: number | null) => void;
+  onRestoreDefaultReaderMaxWidth: () => void;
+  onPreviewTtsSpeed?: (speed: number) => void;
+  onPreviewTtsVoice?: (voiceId: string) => void;
   onSave: (nextConfig: RdownConfig) => void;
 }
 
@@ -62,21 +74,369 @@ export function renderSettingsDrawer(
   const form = document.createElement("form");
   form.className = "settings-form";
 
-  // 1. Linked SKILL.md Path
+  // Quick-jump section navigation bar
+  const navSections = [
+    { id: "settings-section-appearance", label: "Appearance" },
+    { id: "settings-section-reading", label: "Reading" },
+    { id: "settings-section-tts", label: "Read Aloud" },
+    { id: "settings-section-refine", label: "AI Refine" },
+  ];
+
+  const nav = document.createElement("nav");
+  nav.className = "settings-nav";
+  nav.setAttribute("aria-label", "Settings sections");
+  nav.innerHTML = navSections
+    .map(
+      (sec, idx) =>
+        `<button type="button" class="settings-nav-btn ${
+          idx === 0 ? "is-active" : ""
+        }" data-target="${sec.id}">${escapeHtml(sec.label)}</button>`
+    )
+    .join("");
+  drawer.appendChild(nav);
+
+  const scrollBody = document.createElement("div");
+  scrollBody.className = "settings-scroll-body";
+
+  // Helper to build a framed settings section card
+  const createSection = (opts: {
+    id: string;
+    title: string;
+    subtitle: string;
+    accent?: "primary" | "live" | "editorial";
+    badgeHtml?: string;
+  }): { section: HTMLElement; body: HTMLElement } => {
+    const section = document.createElement("section");
+    section.className = "settings-section";
+    section.id = opts.id;
+    if (opts.accent) {
+      section.dataset.accent = opts.accent;
+    }
+
+    const secHeader = document.createElement("div");
+    secHeader.className = "settings-section-header";
+    secHeader.innerHTML = `
+      <div class="settings-section-heading">
+        <div class="settings-section-title-row">
+          <span class="settings-section-dot" aria-hidden="true"></span>
+          <h3 class="settings-section-title">${escapeHtml(opts.title)}</h3>
+        </div>
+        <p class="settings-section-subtitle">${escapeHtml(opts.subtitle)}</p>
+      </div>
+      ${opts.badgeHtml ? `<div class="settings-section-badge">${opts.badgeHtml}</div>` : ""}
+    `;
+
+    const body = document.createElement("div");
+    body.className = "settings-section-body";
+
+    section.appendChild(secHeader);
+    section.appendChild(body);
+    return { section, body };
+  };
+
+  // =========================================================================
+  // Section 1: Appearance & Layout
+  // =========================================================================
+  const appearanceSec = createSection({
+    id: "settings-section-appearance",
+    title: "Appearance & Layout",
+    subtitle: "Dark theme palette and reading column width",
+    accent: "primary",
+  });
+
+  // 1a. Dark-only Theme Preset
+  const themeGroup = document.createElement("div");
+  themeGroup.className = "field-group settings-item";
+  themeGroup.innerHTML = `
+    <label class="field-label">Dark Theme Preset</label>
+    <div class="theme-picker">
+      <label class="theme-option ${cfg.theme === "obsidian" ? "is-selected" : ""}">
+        <input type="radio" name="theme" value="obsidian" ${cfg.theme === "obsidian" ? "checked" : ""} />
+        <span class="theme-swatch swatch-obsidian"></span>
+        <span>
+          <strong>Obsidian</strong>
+          <small>#0b0d12 warm editorial slate</small>
+        </span>
+      </label>
+      <label class="theme-option ${cfg.theme === "pitch" ? "is-selected" : ""}">
+        <input type="radio" name="theme" value="pitch" ${cfg.theme === "pitch" ? "checked" : ""} />
+        <span class="theme-swatch swatch-pitch"></span>
+        <span>
+          <strong>Pitch</strong>
+          <small>#09090b ultra-dark OLED</small>
+        </span>
+      </label>
+    </div>
+  `;
+  themeGroup.querySelectorAll<HTMLInputElement>("input[name='theme']").forEach((radio) => {
+    radio.addEventListener("change", () => {
+      themeGroup.querySelectorAll(".theme-option").forEach((el) => el.classList.remove("is-selected"));
+      radio.closest(".theme-option")?.classList.add("is-selected");
+      document.documentElement.dataset.theme = radio.value;
+    });
+  });
+  appearanceSec.body.appendChild(themeGroup);
+
+  // 1b. Reading Column Width (Responsive Layout)
+  const defaultMinPx = Math.max(320, Math.round(props.defaultMinWidthPx));
+  const initialWidthPx =
+    typeof cfg.reader_max_width_px === "number" &&
+    Number.isFinite(cfg.reader_max_width_px) &&
+    cfg.reader_max_width_px > defaultMinPx + 4
+      ? Math.round(cfg.reader_max_width_px)
+      : null;
+  let selectedReaderWidthPx: number | null = initialWidthPx;
+
+  const fullWidthTargetPx = Math.max(
+    defaultMinPx + 200,
+    Math.round(props.availableWidthPx)
+  );
+  const sliderMaxPx = Math.ceil(
+    Math.max(defaultMinPx + 600, fullWidthTargetPx, initialWidthPx ?? defaultMinPx) / 10
+  ) * 10;
+
+  const widthPresets: Array<{ label: string; value: number }> = [];
+  if (920 > defaultMinPx + 24) {
+    widthPresets.push({ label: "Wide (920px)", value: 920 });
+  }
+  if (1160 > defaultMinPx + 24) {
+    widthPresets.push({ label: "Extra Wide (1160px)", value: 1160 });
+  }
+  widthPresets.push({ label: "Full", value: fullWidthTargetPx });
+
+  const widthGroup = document.createElement("div");
+  widthGroup.className = "field-group settings-item";
+  widthGroup.innerHTML = `
+    <div class="field-label-row">
+      <label class="field-label" for="cfg-reader-width">Reading Column Max-Width</label>
+      <span id="cfg-reader-width-badge" class="skill-status ${
+        selectedReaderWidthPx === null ? "is-default" : "is-found"
+      }">${
+        selectedReaderWidthPx === null
+          ? `Default (72ch · ${defaultMinPx}px)`
+          : `${selectedReaderWidthPx}px`
+      }</span>
+    </div>
+    <input
+      id="cfg-reader-width"
+      type="range"
+      class="tts-speed-slider"
+      min="${defaultMinPx}"
+      max="${sliderMaxPx}"
+      step="10"
+      value="${selectedReaderWidthPx ?? defaultMinPx}"
+    />
+    <div class="width-controls-row">
+      <div class="width-presets-group">
+        ${widthPresets
+          .map(
+            (p) =>
+              `<button type="button" class="width-preset-btn" data-width-preset="${p.value}">${escapeHtml(p.label)}</button>`
+          )
+          .join("")}
+      </div>
+      <button
+        type="button"
+        id="cfg-reader-width-reset"
+        class="btn btn-secondary width-reset-btn"
+        ${selectedReaderWidthPx === null && cfg.reader_max_width_px === null ? "disabled" : ""}
+      >↺ Restore Default</button>
+    </div>
+    <p class="field-help">Drag the left or right edge of the Markdown column (or double-click an edge) to resize anytime. Minimum width stays locked to the default <code>72ch</code> measure.</p>
+  `;
+
+  const widthSlider = widthGroup.querySelector<HTMLInputElement>("#cfg-reader-width")!;
+  const widthBadge = widthGroup.querySelector<HTMLElement>("#cfg-reader-width-badge")!;
+  const widthResetBtn = widthGroup.querySelector<HTMLButtonElement>(
+    "#cfg-reader-width-reset"
+  )!;
+  const presetBtns = Array.from(
+    widthGroup.querySelectorAll<HTMLButtonElement>("[data-width-preset]")
+  );
+
+  const syncWidthUi = (nextPx: number | null, savedPx: number | null) => {
+    selectedReaderWidthPx = nextPx;
+    widthSlider.value = String(nextPx ?? defaultMinPx);
+    if (nextPx === null) {
+      widthBadge.textContent = `Default (72ch · ${defaultMinPx}px)`;
+      widthBadge.className = "skill-status is-default";
+    } else {
+      widthBadge.textContent = `${nextPx}px`;
+      widthBadge.className = "skill-status is-found";
+    }
+    widthResetBtn.disabled = nextPx === null && savedPx === null;
+    for (const btn of presetBtns) {
+      const presetVal = Number(btn.dataset.widthPreset);
+      btn.classList.toggle(
+        "is-active",
+        nextPx !== null && Math.abs(nextPx - presetVal) <= 10
+      );
+    }
+  };
+
+  syncWidthUi(selectedReaderWidthPx, cfg.reader_max_width_px ?? null);
+
+  widthSlider.addEventListener("input", () => {
+    const raw = Math.round(Number(widthSlider.value));
+    const nextPx = raw <= defaultMinPx + 4 ? null : raw;
+    syncWidthUi(nextPx, cfg.reader_max_width_px ?? null);
+    props.onPreviewReaderMaxWidth(nextPx);
+  });
+
+  for (const btn of presetBtns) {
+    btn.addEventListener("click", () => {
+      const presetVal = Math.round(Number(btn.dataset.widthPreset));
+      const clamped = Math.min(sliderMaxPx, Math.max(defaultMinPx, presetVal));
+      const nextPx = clamped <= defaultMinPx + 4 ? null : clamped;
+      syncWidthUi(nextPx, cfg.reader_max_width_px ?? null);
+      props.onPreviewReaderMaxWidth(nextPx);
+    });
+  }
+
+  widthResetBtn.addEventListener("click", () => {
+    cfg.reader_max_width_px = null;
+    syncWidthUi(null, null);
+    props.onRestoreDefaultReaderMaxWidth();
+  });
+
+  appearanceSec.body.appendChild(widthGroup);
+  scrollBody.appendChild(appearanceSec.section);
+
+  // =========================================================================
+  // Section 2: Reading & Session Behavior
+  // =========================================================================
+  const readingSec = createSection({
+    id: "settings-section-reading",
+    title: "Reading & Session",
+    subtitle: "Default document visibility and live session following",
+    accent: "live",
+  });
+
+  const togglesGroup = document.createElement("div");
+  togglesGroup.className = "field-group toggle-list settings-item";
+  togglesGroup.innerHTML = `
+    <label class="toggle-row">
+      <input id="cfg-show-prompts" type="checkbox" ${cfg.show_prompts_by_default ? "checked" : ""} />
+      <span>
+        <strong>Show user prompts by default</strong>
+        <small>Off by default for clean living-documentation reading</small>
+      </span>
+    </label>
+    <label class="toggle-row">
+      <input id="cfg-collapse-progress" type="checkbox" ${cfg.collapse_progress_notes ? "checked" : ""} />
+      <span>
+        <strong>Collapse intermediate progress notes</strong>
+        <small>Fold short tool-call narration once primary output arrives</small>
+      </span>
+    </label>
+    <label class="toggle-row">
+      <input id="cfg-follow-active" type="checkbox" ${cfg.follow_active_session ? "checked" : ""} />
+      <span>
+        <strong>Allow auto-follow toggle (AUTO / PINNED)</strong>
+        <small>Starts pinned to the default latest session so background terminals never steal focus; click PINNED in the topbar to enable live auto-follow</small>
+      </span>
+    </label>
+  `;
+  readingSec.body.appendChild(togglesGroup);
+  scrollBody.appendChild(readingSec.section);
+
+  // =========================================================================
+  // Section 3: Read Aloud (Pocket TTS)
+  // =========================================================================
+  const voices = props.ttsVoices.length > 0 ? props.ttsVoices : FALLBACK_VOICES;
+  const ttsSec = createSection({
+    id: "settings-section-tts",
+    title: "Read Aloud",
+    subtitle: "100% local Rust synthesis via Pocket TTS",
+    accent: "primary",
+    badgeHtml: `<span class="skill-status is-default">${voices.length} built-in voices</span>`,
+  });
+
+  const voiceOptionsHtml = voices
+    .map(
+      (v) =>
+        `<option value="${escapeAttr(v.id)}" ${
+          v.id === cfg.tts_voice ? "selected" : ""
+        }>${escapeHtml(v.name)} (${escapeHtml(v.gender)}) — ${escapeHtml(v.description)}</option>`
+    )
+    .join("");
+  const currentSpeed =
+    typeof cfg.tts_speed === "number" && Number.isFinite(cfg.tts_speed)
+      ? cfg.tts_speed
+      : 1.0;
+
+  const ttsVoiceGroup = document.createElement("div");
+  ttsVoiceGroup.className = "field-group settings-item";
+  ttsVoiceGroup.innerHTML = `
+    <label class="field-label" for="cfg-tts-voice">Voice</label>
+    <select id="cfg-tts-voice" class="field-select">
+      ${voiceOptionsHtml}
+    </select>
+  `;
+  const voiceSelectEl = ttsVoiceGroup.querySelector<HTMLSelectElement>("#cfg-tts-voice")!;
+  voiceSelectEl.addEventListener("change", () => {
+    props.onPreviewTtsVoice?.(voiceSelectEl.value);
+  });
+  ttsSec.body.appendChild(ttsVoiceGroup);
+
+  const ttsSpeedGroup = document.createElement("div");
+  ttsSpeedGroup.className = "field-group settings-item";
+  ttsSpeedGroup.innerHTML = `
+    <div class="field-label-row">
+      <label class="field-label" for="cfg-tts-speed">Speech Speed (real-time)</label>
+      <span id="cfg-tts-speed-val" class="skill-status is-default mono">${formatSpeedLabel(currentSpeed)}</span>
+    </div>
+    <input id="cfg-tts-speed" type="range" class="tts-speed-slider" min="${TTS_MIN_SPEED}" max="${TTS_MAX_SPEED}" step="${TTS_SPEED_STEP}" value="${currentSpeed}" />
+  `;
+  const speedSlider = ttsSpeedGroup.querySelector<HTMLInputElement>("#cfg-tts-speed")!;
+  const speedLabel = ttsSpeedGroup.querySelector<HTMLElement>("#cfg-tts-speed-val")!;
+  speedSlider.addEventListener("input", () => {
+    const val = parseFloat(speedSlider.value);
+    if (Number.isFinite(val)) {
+      speedLabel.textContent = formatSpeedLabel(val);
+      props.onPreviewTtsSpeed?.(val);
+    }
+  });
+  ttsSec.body.appendChild(ttsSpeedGroup);
+
+  const ttsOptionsGroup = document.createElement("div");
+  ttsOptionsGroup.className = "field-group settings-item";
+  ttsOptionsGroup.innerHTML = `
+    <label class="toggle-row">
+      <input id="cfg-tts-skip-code" type="checkbox" ${cfg.tts_skip_code_blocks ? "checked" : ""} />
+      <span>
+        <strong>Skip fenced code blocks when reading aloud</strong>
+        <small>Reads prose, headings, lists, and callouts without reciting raw code</small>
+      </span>
+    </label>
+    <p class="field-help">Never uses browser/Edge TTS and performs no auto-downloads. Run <code>rdown tts install</code> once in your terminal to install SHA-256 verified weights.</p>
+  `;
+  ttsSec.body.appendChild(ttsOptionsGroup);
+  scrollBody.appendChild(ttsSec.section);
+
+  // =========================================================================
+  // Section 4: AI Refine
+  // =========================================================================
   const skillBadgeHtml =
     status.status === "found"
       ? `<span class="skill-status is-found">✓ Found: ${escapeHtml(status.display_name)}</span>`
       : status.status === "not_found"
       ? `<span class="skill-status is-missing">✗ File not found</span>`
-      : `<span class="skill-status is-default">Using built-in readability prompt</span>`;
+      : `<span class="skill-status is-default">Built-in prompt</span>`;
 
+  const refineSec = createSection({
+    id: "settings-section-refine",
+    title: "AI Refine",
+    subtitle: "1-click readability prompt and CLI model override",
+    accent: "editorial",
+    badgeHtml: skillBadgeHtml,
+  });
+
+  // 4a. Linked SKILL.md Path
   const skillGroup = document.createElement("div");
-  skillGroup.className = "field-group";
+  skillGroup.className = "field-group settings-item";
   skillGroup.innerHTML = `
-    <div class="field-label-row">
-      <label class="field-label" for="cfg-skill-path">Linked SKILL.md Path (1-click Refine)</label>
-      ${skillBadgeHtml}
-    </div>
+    <label class="field-label" for="cfg-skill-path">Linked SKILL.md Path</label>
     <input
       id="cfg-skill-path"
       type="text"
@@ -86,11 +446,11 @@ export function renderSettingsDrawer(
     />
     <p class="field-help">Leave empty to use the built-in readability prompt. Supports <code>~/</code> paths and strips YAML frontmatter automatically.</p>
   `;
-  form.appendChild(skillGroup);
+  refineSec.body.appendChild(skillGroup);
 
-  // 2. Refine Model
+  // 4b. Refine Model
   const modelGroup = document.createElement("div");
-  modelGroup.className = "field-group";
+  modelGroup.className = "field-group settings-item";
   const hasPreset = MODEL_PRESETS.some((p) => p.value === cfg.refine_model);
   const optionsHtml = MODEL_PRESETS.map(
     (p) =>
@@ -121,124 +481,73 @@ export function renderSettingsDrawer(
   presetEl.addEventListener("change", () => {
     customEl.value = presetEl.value;
   });
-  form.appendChild(modelGroup);
+  refineSec.body.appendChild(modelGroup);
+  scrollBody.appendChild(refineSec.section);
 
-  // 3. Dark-only Theme Preset
-  const themeGroup = document.createElement("div");
-  themeGroup.className = "field-group";
-  themeGroup.innerHTML = `
-    <label class="field-label">Dark Theme Preset</label>
-    <div class="theme-picker">
-      <label class="theme-option ${cfg.theme === "obsidian" ? "is-selected" : ""}">
-        <input type="radio" name="theme" value="obsidian" ${cfg.theme === "obsidian" ? "checked" : ""} />
-        <span class="theme-swatch swatch-obsidian"></span>
-        <span>
-          <strong>Obsidian</strong>
-          <small>#0b0d12 warm editorial slate</small>
-        </span>
-      </label>
-      <label class="theme-option ${cfg.theme === "pitch" ? "is-selected" : ""}">
-        <input type="radio" name="theme" value="pitch" ${cfg.theme === "pitch" ? "checked" : ""} />
-        <span class="theme-swatch swatch-pitch"></span>
-        <span>
-          <strong>Pitch</strong>
-          <small>#09090b ultra-dark OLED</small>
-        </span>
-      </label>
-    </div>
-  `;
-  themeGroup.querySelectorAll<HTMLInputElement>("input[name='theme']").forEach((radio) => {
-    radio.addEventListener("change", () => {
-      themeGroup.querySelectorAll(".theme-option").forEach((el) => el.classList.remove("is-selected"));
-      radio.closest(".theme-option")?.classList.add("is-selected");
-      document.documentElement.dataset.theme = radio.value;
+  form.appendChild(scrollBody);
+
+  // Wire quick-jump navigation & scroll spy
+  const navBtns = Array.from(
+    nav.querySelectorAll<HTMLButtonElement>(".settings-nav-btn")
+  );
+  const sectionEls = navSections
+    .map((s) => scrollBody.querySelector<HTMLElement>(`#${s.id}`))
+    .filter((el): el is HTMLElement => el !== null);
+
+  const setActiveNav = (targetId: string) => {
+    for (const btn of navBtns) {
+      btn.classList.toggle("is-active", btn.dataset.target === targetId);
+    }
+  };
+
+  for (const btn of navBtns) {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.target;
+      if (!targetId) return;
+      const targetEl = scrollBody.querySelector<HTMLElement>(`#${targetId}`);
+      if (!targetEl) return;
+      setActiveNav(targetId);
+      const top = Math.max(0, targetEl.offsetTop - 12);
+      scrollBody.scrollTo({ top, behavior: "smooth" });
+    });
+  }
+
+  let scrollSpyRaf = 0;
+  scrollBody.addEventListener("scroll", () => {
+    if (scrollSpyRaf) return;
+    scrollSpyRaf = window.requestAnimationFrame(() => {
+      scrollSpyRaf = 0;
+      const atBottom =
+        scrollBody.scrollTop + scrollBody.clientHeight >=
+        scrollBody.scrollHeight - 16;
+      if (atBottom && sectionEls.length > 0) {
+        setActiveNav(sectionEls[sectionEls.length - 1].id);
+        return;
+      }
+      const anchorY = scrollBody.scrollTop + 48;
+      let activeId = sectionEls[0]?.id ?? "";
+      for (const secEl of sectionEls) {
+        if (secEl.offsetTop <= anchorY) {
+          activeId = secEl.id;
+        }
+      }
+      if (activeId) {
+        setActiveNav(activeId);
+      }
     });
   });
-  form.appendChild(themeGroup);
 
-  // 4. Built-in Read Aloud (Pocket TTS)
-  const voices = props.ttsVoices.length > 0 ? props.ttsVoices : FALLBACK_VOICES;
-  const ttsGroup = document.createElement("div");
-  ttsGroup.className = "field-group";
-  const voiceOptionsHtml = voices
-    .map(
-      (v) =>
-        `<option value="${escapeAttr(v.id)}" ${
-          v.id === cfg.tts_voice ? "selected" : ""
-        }>${escapeHtml(v.name)} (${escapeHtml(v.gender)}) — ${escapeHtml(v.description)}</option>`
-    )
-    .join("");
-  const currentSpeed =
-    typeof cfg.tts_speed === "number" && Number.isFinite(cfg.tts_speed)
-      ? cfg.tts_speed
-      : 1.0;
-  ttsGroup.innerHTML = `
-    <div class="field-label-row">
-      <label class="field-label" for="cfg-tts-voice">Read Aloud Voice (Pocket TTS · Local)</label>
-      <span class="skill-status is-default">${voices.length} built-in voices</span>
-    </div>
-    <select id="cfg-tts-voice" class="field-select">
-      ${voiceOptionsHtml}
-    </select>
-    <div class="tts-settings-speed-row">
-      <label class="field-label" for="cfg-tts-speed">Default Speed: <strong id="cfg-tts-speed-val" class="mono">${currentSpeed.toFixed(2).replace(/\.00$/, ".0")}×</strong></label>
-      <input id="cfg-tts-speed" type="range" class="tts-speed-slider" min="0.5" max="2.0" step="0.05" value="${currentSpeed}" />
-    </div>
-    <p class="field-help">100% local Rust synthesis via Pocket TTS (never uses browser/Edge TTS, no auto-downloads). Run <code>rdown tts install</code> once in your terminal to install SHA-256 verified weights.</p>
-  `;
-  const speedSlider = ttsGroup.querySelector<HTMLInputElement>("#cfg-tts-speed")!;
-  const speedLabel = ttsGroup.querySelector<HTMLElement>("#cfg-tts-speed-val")!;
-  speedSlider.addEventListener("input", () => {
-    const val = parseFloat(speedSlider.value);
-    speedLabel.textContent = `${val.toFixed(2).replace(/\.00$/, ".0")}×`;
-  });
-  form.appendChild(ttsGroup);
-
-  // 5. Behavior Toggles
-  const togglesGroup = document.createElement("div");
-  togglesGroup.className = "field-group toggle-list";
-  togglesGroup.innerHTML = `
-    <label class="toggle-row">
-      <input id="cfg-show-prompts" type="checkbox" ${cfg.show_prompts_by_default ? "checked" : ""} />
-      <span>
-        <strong>Show user prompts by default</strong>
-        <small>Off by default for clean living-documentation reading</small>
-      </span>
-    </label>
-    <label class="toggle-row">
-      <input id="cfg-collapse-progress" type="checkbox" ${cfg.collapse_progress_notes ? "checked" : ""} />
-      <span>
-        <strong>Collapse intermediate progress notes</strong>
-        <small>Fold short tool-call narration once primary output arrives</small>
-      </span>
-    </label>
-    <label class="toggle-row">
-      <input id="cfg-follow-active" type="checkbox" ${cfg.follow_active_session ? "checked" : ""} />
-      <span>
-        <strong>Allow auto-follow toggle (AUTO / PINNED)</strong>
-        <small>Starts pinned to the default latest session so background terminals never steal focus; click PINNED in the topbar to enable live auto-follow</small>
-      </span>
-    </label>
-    <label class="toggle-row">
-      <input id="cfg-tts-skip-code" type="checkbox" ${cfg.tts_skip_code_blocks ? "checked" : ""} />
-      <span>
-        <strong>Skip fenced code blocks when reading aloud</strong>
-        <small>Reads prose, headings, lists, and callouts without reciting raw code</small>
-      </span>
-    </label>
-  `;
-  form.appendChild(togglesGroup);
-
+  const footer = document.createElement("div");
+  footer.className = "settings-footer";
   if (props.saveError) {
     const err = document.createElement("div");
     err.className = "refine-error-banner";
     err.textContent = props.saveError;
-    form.appendChild(err);
+    footer.appendChild(err);
   }
-
-  const footer = document.createElement("div");
-  footer.className = "settings-footer";
-  footer.innerHTML = `
+  const footerRow = document.createElement("div");
+  footerRow.className = "settings-footer-row";
+  footerRow.innerHTML = `
     <span class="settings-path mono" title="${escapeAttr(props.configResp.config_path)}">${escapeHtml(props.configResp.config_path)}</span>
     <div class="refine-btn-group">
       <button type="button" class="btn btn-secondary" data-action="cancel">Cancel</button>
@@ -247,9 +556,10 @@ export function renderSettingsDrawer(
       }</button>
     </div>
   `;
-  footer
+  footerRow
     .querySelector("[data-action='cancel']")
     ?.addEventListener("click", props.onClose);
+  footer.appendChild(footerRow);
   form.appendChild(footer);
 
   form.addEventListener("submit", (ev) => {
@@ -285,6 +595,7 @@ export function renderSettingsDrawer(
       tts_voice: ttsVoice,
       tts_speed: Number.isFinite(ttsSpeed) ? ttsSpeed : 1.0,
       tts_skip_code_blocks: ttsSkipCode,
+      reader_max_width_px: selectedReaderWidthPx,
     });
   });
 

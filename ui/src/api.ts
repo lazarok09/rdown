@@ -72,6 +72,7 @@ export interface RdownConfig {
   tts_speed: number;
   tts_skip_code_blocks: boolean;
   tts_model_dir: string;
+  reader_max_width_px: number | null;
 }
 
 export interface TtsVoice {

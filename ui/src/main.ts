@@ -15,16 +15,28 @@ import {
 import { renderReader, type TurnEnterDirection } from "./components/reader";
 import type { RefineJobState } from "./components/refine_popover";
 import {
+  getReaderSelection,
   HIDDEN_SELECTION,
-  isHoveringSelection,
   readSelectionAnchor,
   renderSelectionSpeaker,
+  type ReaderSelectionInfo,
   type SelectionAnchor,
 } from "./components/selection_tts";
 import { renderSettingsDrawer } from "./components/settings_drawer";
 import { renderToc } from "./components/toc";
 import { renderTopbar } from "./components/topbar";
+import { createTtsDock, type TtsDockHandle } from "./components/tts_bar";
 import { enhanceRenderedMarkdown, renderMarkdownHtml } from "./markdown";
+import {
+  applyReaderMaxWidth,
+  attachReaderWidthResizer,
+  measureAvailableWidthPx,
+  measureDefaultMinWidthPx,
+  normalizeReaderWidthPx,
+  readCachedReaderMaxWidthPx,
+  writeCachedReaderMaxWidthPx,
+  type ReaderWidthResizerHandle,
+} from "./reader_width";
 import {
   cuesFromSelection,
   cuesFromVisibleTurns,
@@ -86,19 +98,41 @@ const state: AppState = {
 
 let topbarEl!: HTMLElement;
 let selectionTtsEl!: HTMLElement;
+let ttsDockEl!: HTMLElement;
 let ttsToastEl!: HTMLElement;
 let scrollPaneEl!: HTMLElement;
+let readerStageEl!: HTMLElement;
 let readerEl!: HTMLElement;
+let readerWidthHudEl!: HTMLElement;
 let tocEl!: HTMLElement;
 let settingsEl!: HTMLElement;
 let workspaceEl!: HTMLElement;
+let ttsDock: TtsDockHandle | null = null;
+let readerWidthResizer: ReaderWidthResizerHandle | null = null;
+let readerWidthSaveSeq = 0;
+let ttsConfigSaveTimer: number | null = null;
+let ttsConfigSaveSeq = 0;
 let scrollSpyObserver: IntersectionObserver | null = null;
 const pendingStreamFrames = new Map<string, number>();
 let selectionTimer: number | null = null;
+let selectionScrollRaf = 0;
 let ttsToastTimer: number | null = null;
+let pendingTopbarSelection: ReaderSelectionInfo | null = null;
+let lastTopbarTtsKey = "";
 
 const ttsPlayer = new TtsPlayer(api, (snap: TtsSnapshot) => {
-  if (topbarEl) {
+  ttsDock?.update(snap);
+  const dockActive = snap.dockOpen && snap.status !== "idle";
+  if (workspaceEl) {
+    workspaceEl.classList.toggle("has-tts-dock", dockActive);
+  }
+  if (readerEl) {
+    readerEl.classList.toggle("tts-mode-active", dockActive);
+  }
+
+  const nextTopbarKey = `${snap.status}|${snap.errorMessage ?? ""}`;
+  if (topbarEl && nextTopbarKey !== lastTopbarTtsKey) {
+    lastTopbarTtsKey = nextTopbarKey;
     renderTopbarOnly();
   }
   if (ttsToastEl) {
@@ -146,11 +180,39 @@ function mountLayout(): void {
       <header id="topbar" class="topbar"></header>
       <div id="workspace" class="workspace">
         <main id="scroll-pane" class="scroll-pane">
-          <div id="reader"></div>
+          <div id="reader-stage" class="reader-stage">
+            <div
+              class="reader-resize-handle reader-resize-handle-left"
+              data-resize-side="left"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize reading width from left edge"
+              title="Drag left or right to resize reading width · Double-click to restore default"
+              tabindex="0"
+            >
+              <span class="reader-resize-rail" aria-hidden="true"></span>
+              <span class="reader-resize-grip" aria-hidden="true"></span>
+            </div>
+            <div id="reader" class="reader-host"></div>
+            <div
+              class="reader-resize-handle reader-resize-handle-right"
+              data-resize-side="right"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize reading width from right edge"
+              title="Drag left or right to resize reading width · Double-click to restore default"
+              tabindex="0"
+            >
+              <span class="reader-resize-rail" aria-hidden="true"></span>
+              <span class="reader-resize-grip" aria-hidden="true"></span>
+            </div>
+          </div>
         </main>
         <aside id="toc-rail" class="toc-rail"></aside>
       </div>
+      <div id="reader-width-hud" class="reader-width-hud" aria-live="polite"></div>
       <div id="selection-tts-root" class="selection-speaker"></div>
+      <div id="tts-dock-root" class="tts-dock-host"></div>
       <div id="tts-toast" class="tts-toast"></div>
       <div id="settings-root" class="settings-backdrop"></div>
     </div>
@@ -158,14 +220,53 @@ function mountLayout(): void {
 
   topbarEl = document.getElementById("topbar")!;
   selectionTtsEl = document.getElementById("selection-tts-root")!;
+  ttsDockEl = document.getElementById("tts-dock-root")!;
   ttsToastEl = document.getElementById("tts-toast")!;
   workspaceEl = document.getElementById("workspace")!;
   scrollPaneEl = document.getElementById("scroll-pane")!;
+  readerStageEl = document.getElementById("reader-stage")!;
   readerEl = document.getElementById("reader")!;
+  readerWidthHudEl = document.getElementById("reader-width-hud")!;
   tocEl = document.getElementById("toc-rail")!;
   settingsEl = document.getElementById("settings-root")!;
 
+  ttsDock = createTtsDock(ttsDockEl, {
+    onTogglePlayPause: () => {
+      if (!ttsPlayer.togglePlayPause()) {
+        startReadingDocumentFrom(null);
+      }
+    },
+    onStop: () => ttsPlayer.stop(),
+    onPrevCue: () => ttsPlayer.prevCue(),
+    onNextCue: () => ttsPlayer.nextCue(),
+    onPrevBlock: () => ttsPlayer.prevBlock(),
+    onNextBlock: () => ttsPlayer.nextBlock(),
+    onSeekRelative: (delta) => ttsPlayer.seekRelative(delta),
+    onSeekToFraction: (frac) => ttsPlayer.seekToFraction(frac),
+    onSetSpeed: (speed) => applyLiveTtsSpeed(speed),
+    onNudgeSpeed: (delta) => applyLiveTtsSpeed(ttsPlayer.nudgeSpeed(delta)),
+    onSetVoice: (voiceId) => applyLiveTtsVoice(voiceId),
+    onSetVolume: (vol) => ttsPlayer.setVolume(vol),
+    onToggleMute: () => ttsPlayer.toggleMute(),
+    onToggleAutoScroll: () => ttsPlayer.toggleAutoScroll(),
+    onLocateActive: () => ttsPlayer.locateActiveBlock(),
+    onToggleSkipCode: () => applyLiveTtsSkipCode(!ttsPlayer.getSnapshot().skipCodeBlocks),
+  });
+  ttsDock.update(ttsPlayer.getSnapshot());
+
+  applyReaderMaxWidth(readCachedReaderMaxWidthPx());
+  readerWidthResizer = attachReaderWidthResizer({
+    scrollPane: scrollPaneEl,
+    readerStage: readerStageEl,
+    hudEl: readerWidthHudEl,
+    getSavedWidthPx: () => getSavedReaderMaxWidthPx(),
+    onCommitWidth: (nextPx) => {
+      void persistReaderMaxWidth(nextPx);
+    },
+  });
+
   bindSelectionListeners();
+  bindReaderBlockReadListener();
 }
 
 function getSkillStatus(): SkillPathStatus {
@@ -184,8 +285,56 @@ function applyTheme(): void {
   document.documentElement.dataset.theme = theme;
 }
 
+function getSavedReaderMaxWidthPx(): number | null {
+  if (state.configResp) {
+    return normalizeReaderWidthPx(state.configResp.config.reader_max_width_px);
+  }
+  return readCachedReaderMaxWidthPx();
+}
+
+function applyReaderWidthFromConfig(): void {
+  const widthPx = getSavedReaderMaxWidthPx();
+  applyReaderMaxWidth(widthPx);
+  if (state.configResp) {
+    writeCachedReaderMaxWidthPx(widthPx);
+  }
+  readerWidthResizer?.syncLayoutState();
+}
+
+async function persistReaderMaxWidth(nextWidthPx: number | null): Promise<void> {
+  const normalized = normalizeReaderWidthPx(nextWidthPx);
+  applyReaderMaxWidth(normalized);
+  writeCachedReaderMaxWidthPx(normalized);
+  readerWidthResizer?.syncLayoutState();
+
+  if (!state.configResp) {
+    return;
+  }
+
+  const seq = ++readerWidthSaveSeq;
+  const nextConfig: RdownConfig = {
+    ...state.configResp.config,
+    reader_max_width_px: normalized,
+  };
+  state.configResp = {
+    ...state.configResp,
+    config: nextConfig,
+  };
+
+  try {
+    const updated = await api.saveConfig(nextConfig);
+    if (seq === readerWidthSaveSeq) {
+      state.configResp = updated;
+      applyReaderWidthFromConfig();
+    }
+  } catch (err) {
+    console.error("Failed to save reader max-width:", err);
+  }
+}
+
 function renderAll(): void {
   applyTheme();
+  applyReaderWidthFromConfig();
   workspaceEl.classList.toggle("toc-hidden", !state.showToc);
   renderTopbarOnly();
   renderReaderOnly();
@@ -221,7 +370,12 @@ function renderTopbarOnly(): void {
     onToggleToc: () => {
       state.showToc = !state.showToc;
       workspaceEl.classList.toggle("toc-hidden", !state.showToc);
+      readerWidthResizer?.syncLayoutState();
       renderTopbarOnly();
+    },
+    onReadAloudMouseDown: () => {
+      // Snapshot active selection before click in case focus/UI changes collapse it.
+      pendingTopbarSelection = getReaderSelection(readerEl);
     },
     onReadAloud: () => {
       triggerReadAloudAction();
@@ -235,10 +389,81 @@ function renderTopbarOnly(): void {
 }
 
 function renderSelectionSpeakerOnly(): void {
-  renderSelectionSpeaker(selectionTtsEl, state.selectionAnchor, (text) => {
-    hideSelectionSpeaker();
-    ttsPlayer.play(cuesFromSelection(text));
+  renderSelectionSpeaker(selectionTtsEl, state.selectionAnchor, {
+    onReadSelection: (text, anchorElement) => {
+      pendingTopbarSelection = null;
+      hideSelectionSpeaker();
+      ttsPlayer.play(cuesFromSelection(text, anchorElement), {
+        sourceMode: "selection",
+      });
+    },
+    onReadFromHere: (anchorElement, fallbackText) => {
+      pendingTopbarSelection = null;
+      hideSelectionSpeaker();
+      if (anchorElement) {
+        startReadingDocumentFrom(anchorElement);
+      } else {
+        ttsPlayer.play(cuesFromSelection(fallbackText, null), {
+          sourceMode: "selection",
+        });
+      }
+    },
   });
+}
+
+function schedulePersistTtsConfig(patch: Partial<RdownConfig>): void {
+  if (!state.configResp) return;
+  const nextConfig: RdownConfig = {
+    ...state.configResp.config,
+    ...patch,
+  };
+  state.configResp = {
+    ...state.configResp,
+    config: nextConfig,
+  };
+  if (ttsConfigSaveTimer !== null) {
+    window.clearTimeout(ttsConfigSaveTimer);
+  }
+  const seq = ++ttsConfigSaveSeq;
+  ttsConfigSaveTimer = window.setTimeout(() => {
+    ttsConfigSaveTimer = null;
+    if (!state.configResp || seq !== ttsConfigSaveSeq) return;
+    const toSave = state.configResp.config;
+    void api
+      .saveConfig(toSave)
+      .then((updated) => {
+        if (seq === ttsConfigSaveSeq) {
+          state.configResp = updated;
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to save TTS preference:", err);
+      });
+  }, 420);
+}
+
+function applyLiveTtsSpeed(speed: number): void {
+  const applied = ttsPlayer.setSpeed(speed);
+  schedulePersistTtsConfig({ tts_speed: applied });
+}
+
+function applyLiveTtsVoice(voiceId: string): void {
+  ttsPlayer.setVoice(voiceId);
+  schedulePersistTtsConfig({ tts_voice: voiceId });
+}
+
+function applyLiveTtsSkipCode(skipCodeBlocks: boolean): void {
+  ttsPlayer.setSkipCodeBlocks(skipCodeBlocks);
+  schedulePersistTtsConfig({ tts_skip_code_blocks: skipCodeBlocks });
+}
+
+function startReadingDocumentFrom(startElement: HTMLElement | null): void {
+  const skipCodeBlocks = ttsPlayer.getSnapshot().skipCodeBlocks;
+  const { cues, startIndex } = cuesFromVisibleTurns(readerEl, {
+    skipCodeBlocks,
+    startFromElement: startElement,
+  });
+  ttsPlayer.play(cues, { sourceMode: "document", startIndex });
 }
 
 function renderTtsToast(snap: TtsSnapshot): void {
@@ -288,19 +513,28 @@ function renderTtsToast(snap: TtsSnapshot): void {
 }
 
 function triggerReadAloudAction(): void {
-  if (ttsPlayer.isActive()) {
-    ttsPlayer.stop();
-    return;
-  }
+  const liveSel = getReaderSelection(readerEl);
+  const sel = liveSel ?? pendingTopbarSelection;
+  pendingTopbarSelection = null;
 
-  const sel = readSelectionAnchor(readerEl);
-  if (sel.visible && sel.text) {
+  // 1. If the user has text selected in the reader, ALWAYS read that selection immediately
+  //    (even if another cue was currently playing or paused).
+  if (sel && sel.text) {
     hideSelectionSpeaker();
-    ttsPlayer.play(cuesFromSelection(sel.text));
+    ttsPlayer.play(cuesFromSelection(sel.text, sel.anchorElement), {
+      sourceMode: "selection",
+    });
     return;
   }
 
-  ttsPlayer.play(cuesFromVisibleTurns(readerEl));
+  // 2. If playback is active (playing, loading, or paused), toggle Pause / Resume
+  //    preserving exact sentence and millisecond position.
+  if (ttsPlayer.togglePlayPause()) {
+    return;
+  }
+
+  // 3. Otherwise start reading the visible turns from top to bottom.
+  startReadingDocumentFrom(null);
 }
 
 function hideSelectionSpeaker(): void {
@@ -309,55 +543,73 @@ function hideSelectionSpeaker(): void {
   renderSelectionSpeakerOnly();
 }
 
+function syncSelectionSpeaker(): void {
+  const next = readSelectionAnchor(readerEl);
+  if (
+    next.visible !== state.selectionAnchor.visible ||
+    next.text !== state.selectionAnchor.text ||
+    next.placement !== state.selectionAnchor.placement ||
+    Math.abs(next.x - state.selectionAnchor.x) > 3 ||
+    Math.abs(next.y - state.selectionAnchor.y) > 3
+  ) {
+    state.selectionAnchor = next;
+    renderSelectionSpeakerOnly();
+  }
+}
+
 function bindSelectionListeners(): void {
-  const showFromSelection = () => {
+  const scheduleSync = () => {
     if (selectionTimer !== null) window.clearTimeout(selectionTimer);
     selectionTimer = window.setTimeout(() => {
       selectionTimer = null;
-      const next = readSelectionAnchor(readerEl);
-      if (
-        next.visible !== state.selectionAnchor.visible ||
-        next.text !== state.selectionAnchor.text ||
-        Math.abs(next.x - state.selectionAnchor.x) > 4 ||
-        Math.abs(next.y - state.selectionAnchor.y) > 4
-      ) {
-        state.selectionAnchor = next;
-        renderSelectionSpeakerOnly();
-      }
-    }, 45);
+      syncSelectionSpeaker();
+    }, 35);
   };
 
-  document.addEventListener("mouseup", showFromSelection);
-  document.addEventListener("keyup", showFromSelection);
-  document.addEventListener("mousemove", (ev) => {
+  document.addEventListener("mouseup", (ev) => {
+    const target = ev.target as Node | null;
+    // Do not re-render/clobber the selection toolbar while clicking it.
+    if (target && selectionTtsEl.contains(target)) return;
+    scheduleSync();
+  });
+  document.addEventListener("keyup", scheduleSync);
+  document.addEventListener("selectionchange", () => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) {
       hideSelectionSpeaker();
       return;
     }
-    const hovering = isHoveringSelection(
-      ev.clientX,
-      ev.clientY,
-      readerEl,
-      selectionTtsEl
+    scheduleSync();
+  });
+  scrollPaneEl.addEventListener(
+    "scroll",
+    () => {
+      if (!state.selectionAnchor.visible) return;
+      if (selectionScrollRaf) return;
+      selectionScrollRaf = window.requestAnimationFrame(() => {
+        selectionScrollRaf = 0;
+        syncSelectionSpeaker();
+      });
+    },
+    { passive: true }
+  );
+}
+
+function bindReaderBlockReadListener(): void {
+  // Alt+Click on any readable paragraph/heading/list item starts reading from that block.
+  readerEl.addEventListener("click", (ev) => {
+    if (!ev.altKey) return;
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest("a, button, input, textarea, .inline-refine-bar")) return;
+    const block = target.closest<HTMLElement>(
+      "h1, h2, h3, h4, p, li, blockquote, tr, pre"
     );
-    if (hovering && !state.selectionAnchor.visible) {
-      const next = readSelectionAnchor(readerEl);
-      if (next.visible) {
-        state.selectionAnchor = next;
-        renderSelectionSpeakerOnly();
-      }
-    } else if (!hovering && state.selectionAnchor.visible) {
-      hideSelectionSpeaker();
-    }
+    if (!block || !readerEl.contains(block)) return;
+    ev.preventDefault();
+    hideSelectionSpeaker();
+    startReadingDocumentFrom(block);
   });
-  document.addEventListener("selectionchange", () => {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed) {
-      hideSelectionSpeaker();
-    }
-  });
-  scrollPaneEl.addEventListener("scroll", hideSelectionSpeaker, { passive: true });
 }
 
 function renderReaderOnly(preserveScroll = true): void {
@@ -422,6 +674,7 @@ function renderReaderOnly(preserveScroll = true): void {
     scrollPaneEl.scrollTop = prevScrollTop;
   }
 
+  ttsPlayer.rebindElements(readerEl);
   setupScrollSpy();
 }
 
@@ -445,12 +698,33 @@ function renderSettingsOnly(): void {
     open: state.settingsOpen,
     configResp: state.configResp,
     ttsVoices: ttsPlayer.getSnapshot().voices,
+    defaultMinWidthPx: measureDefaultMinWidthPx(scrollPaneEl),
+    availableWidthPx: measureAvailableWidthPx(scrollPaneEl),
     saving: state.savingSettings,
     saveError: state.saveError,
     onClose: () => {
       state.settingsOpen = false;
       applyTheme();
+      applyReaderWidthFromConfig();
+      if (state.configResp) {
+        ttsPlayer.setSpeed(state.configResp.config.tts_speed);
+        ttsPlayer.setVoice(state.configResp.config.tts_voice);
+      }
       renderSettingsOnly();
+    },
+    onPreviewReaderMaxWidth: (widthPx) => {
+      applyReaderMaxWidth(widthPx);
+      readerWidthResizer?.syncLayoutState();
+    },
+    onRestoreDefaultReaderMaxWidth: () => {
+      readerWidthResizer?.showHudBriefly(null);
+      void persistReaderMaxWidth(null);
+    },
+    onPreviewTtsSpeed: (speed) => {
+      ttsPlayer.setSpeed(speed);
+    },
+    onPreviewTtsVoice: (voiceId) => {
+      ttsPlayer.setVoice(voiceId);
     },
     onSave: (nextConfig) => {
       void saveSettings(nextConfig);
@@ -727,6 +1001,7 @@ async function cancelRefine(jobId: string): Promise<void> {
 
 async function saveSettings(nextConfig: RdownConfig): Promise<void> {
   const prevFollow = state.configResp?.config.follow_active_session ?? true;
+  readerWidthSaveSeq++;
   state.savingSettings = true;
   state.saveError = null;
   renderSettingsOnly();
@@ -736,11 +1011,9 @@ async function saveSettings(nextConfig: RdownConfig): Promise<void> {
     if (!prevFollow && updated.config.follow_active_session) {
       state.followPaused = false;
     }
-    ttsPlayer.applyConfig({
-      voice: updated.config.tts_voice,
-      speed: updated.config.tts_speed,
-      skipCodeBlocks: updated.config.tts_skip_code_blocks,
-    });
+    ttsPlayer.setSpeed(updated.config.tts_speed);
+    ttsPlayer.setVoice(updated.config.tts_voice);
+    ttsPlayer.setSkipCodeBlocks(updated.config.tts_skip_code_blocks);
     state.savingSettings = false;
     state.settingsOpen = false;
     renderAll();
@@ -985,6 +1258,7 @@ function bindKeyboardShortcuts(): void {
       if (state.settingsOpen) {
         state.settingsOpen = false;
         applyTheme();
+        applyReaderWidthFromConfig();
         renderSettingsOnly();
         return;
       }
@@ -994,7 +1268,12 @@ function bindKeyboardShortcuts(): void {
         return;
       }
       if (ttsPlayer.isActive()) {
+        ttsDock?.closePopovers();
         ttsPlayer.stop();
+        return;
+      }
+      if (state.selectionAnchor.visible) {
+        hideSelectionSpeaker();
         return;
       }
       return;
@@ -1016,10 +1295,45 @@ function bindKeyboardShortcuts(): void {
       ev.preventDefault();
       state.showToc = !state.showToc;
       workspaceEl.classList.toggle("toc-hidden", !state.showToc);
+      readerWidthResizer?.syncLayoutState();
       renderTopbarOnly();
     } else if (ev.key === "r") {
       ev.preventDefault();
       triggerReadAloudAction();
+    } else if (ttsPlayer.isActive()) {
+      if (ev.code === "Space" || ev.key === " ") {
+        ev.preventDefault();
+        ttsPlayer.togglePlayPause();
+      } else if (ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        if (ev.shiftKey) {
+          ttsPlayer.prevBlock();
+        } else {
+          ttsPlayer.prevCue();
+        }
+      } else if (ev.key === "ArrowRight") {
+        ev.preventDefault();
+        if (ev.shiftKey) {
+          ttsPlayer.nextBlock();
+        } else {
+          ttsPlayer.nextCue();
+        }
+      } else if (ev.key === "j") {
+        ev.preventDefault();
+        ttsPlayer.seekRelative(-5);
+      } else if (ev.key === "l") {
+        ev.preventDefault();
+        ttsPlayer.seekRelative(5);
+      } else if (ev.key === "-" || ev.key === "_") {
+        ev.preventDefault();
+        applyLiveTtsSpeed(ttsPlayer.nudgeSpeed(-0.1));
+      } else if (ev.key === "=" || ev.key === "+") {
+        ev.preventDefault();
+        applyLiveTtsSpeed(ttsPlayer.nudgeSpeed(0.1));
+      } else if (ev.key === "m") {
+        ev.preventDefault();
+        ttsPlayer.toggleMute();
+      }
     }
   });
 }
@@ -1050,6 +1364,7 @@ async function bootstrap(): Promise<void> {
       voices: ttsStatus?.voices,
     });
     applyTheme();
+    applyReaderWidthFromConfig();
 
     const initialSession =
       health.active_session_id || sessions[0]?.id || null;

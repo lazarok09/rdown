@@ -58,7 +58,7 @@ pub struct RdownConfig {
     /// Built-in Pocket TTS voice ID ("alba", "marius", "javert", "jean", "fantine", "cosette", "eponine", "azelma").
     pub tts_voice: String,
 
-    /// Read Aloud playback speed multiplier (0.5 ..= 2.0).
+    /// Read Aloud playback speed multiplier (0.5 ..= 2.5).
     pub tts_speed: f32,
 
     /// Skip fenced code blocks when reading Markdown sections aloud.
@@ -67,6 +67,10 @@ pub struct RdownConfig {
     /// Optional local directory containing SHA-256 verified Pocket TTS weights.
     /// Empty = ~/.local/share/rdown/tts/pocket-tts. Auto-download is never performed.
     pub tts_model_dir: String,
+
+    /// Optional reader column max-width override in CSS pixels.
+    /// None = default reading width (72ch). Minimum enforced in UI is always 72ch.
+    pub reader_max_width_px: Option<u32>,
 }
 
 impl Default for RdownConfig {
@@ -85,6 +89,7 @@ impl Default for RdownConfig {
             tts_speed: 1.0,
             tts_skip_code_blocks: true,
             tts_model_dir: String::new(),
+            reader_max_width_px: None,
         }
     }
 }
@@ -171,8 +176,12 @@ impl RdownConfig {
         if !self.tts_speed.is_finite() {
             self.tts_speed = 1.0;
         } else {
-            self.tts_speed = (self.tts_speed.clamp(0.5, 2.0) * 100.0).round() / 100.0;
+            self.tts_speed = (self.tts_speed.clamp(0.5, 2.5) * 100.0).round() / 100.0;
         }
+        self.reader_max_width_px = self
+            .reader_max_width_px
+            .filter(|&px| px > 0)
+            .map(|px| px.clamp(320, 4000));
     }
 
     pub fn resolved_antigravity_data_dir(&self) -> PathBuf {
@@ -285,5 +294,65 @@ mod tests {
             missing.validate_skill_path(),
             SkillPathStatus::NotFound { .. }
         ));
+    }
+
+    #[test]
+    fn reader_max_width_round_trip_and_normalization() {
+        let dir = tempdir().unwrap();
+        let cfg_path = dir.path().join("config.toml");
+
+        // Default is None (72ch)
+        let mut cfg = RdownConfig::default();
+        assert_eq!(cfg.reader_max_width_px, None);
+        cfg.save_to(&cfg_path).unwrap();
+        let loaded_default = RdownConfig::load_from(&cfg_path).unwrap();
+        assert_eq!(loaded_default.reader_max_width_px, None);
+
+        // Custom pixel width persists cleanly
+        cfg.reader_max_width_px = Some(1080);
+        cfg.save_to(&cfg_path).unwrap();
+        let loaded_wide = RdownConfig::load_from(&cfg_path).unwrap();
+        assert_eq!(loaded_wide.reader_max_width_px, Some(1080));
+
+        // Resetting back to None persists default cleanly
+        cfg.reader_max_width_px = None;
+        cfg.save_to(&cfg_path).unwrap();
+        let loaded_reset = RdownConfig::load_from(&cfg_path).unwrap();
+        assert_eq!(loaded_reset.reader_max_width_px, None);
+
+        // Normalization: 0 -> None, huge values clamped to 4000
+        cfg.reader_max_width_px = Some(0);
+        cfg.normalize();
+        assert_eq!(cfg.reader_max_width_px, None);
+
+        cfg.reader_max_width_px = Some(99999);
+        cfg.normalize();
+        assert_eq!(cfg.reader_max_width_px, Some(4000));
+
+        // JSON round-trip with null and numeric values
+        let json_null = serde_json::to_string(&RdownConfig::default()).unwrap();
+        assert!(json_null.contains("\"reader_max_width_px\":null"));
+        let from_json: RdownConfig = serde_json::from_str(&json_null).unwrap();
+        assert_eq!(from_json.reader_max_width_px, None);
+    }
+
+    #[test]
+    fn tts_speed_normalization_supports_screen_reader_range() {
+        let mut cfg = RdownConfig::default();
+        cfg.tts_speed = 2.25;
+        cfg.normalize();
+        assert!((cfg.tts_speed - 2.25).abs() < 1e-6);
+
+        cfg.tts_speed = 5.0;
+        cfg.normalize();
+        assert!((cfg.tts_speed - 2.5).abs() < 1e-6);
+
+        cfg.tts_speed = 0.1;
+        cfg.normalize();
+        assert!((cfg.tts_speed - 0.5).abs() < 1e-6);
+
+        cfg.tts_speed = f32::NAN;
+        cfg.normalize();
+        assert!((cfg.tts_speed - 1.0).abs() < 1e-6);
     }
 }
